@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Image optimizer</value></data>
+  <data name="OpenVerb" xml:space="preserve"><value>Optimize losslessly</value></data>
+  <data name="AppTitleBar.Title" xml:space="preserve"><value>Image optimizer</value></data>
+  <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
+  <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
+  <data name="FilesHeading.Text" xml:space="preserve"><value>Smaller files. The same image.</value></data>
+  <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG, JPEG or WebP files anywhere in this window, or open files to start immediately.</value></data>
+  <data name="SafetyHelp.Text" xml:space="preserve"><value>Replaces the same file only when verified lossless and strictly smaller. No backup is kept. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
+  <data name="OpenFiles.Label" xml:space="preserve"><value>Open files</value></data>
+  <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
+  <data name="ClearCompleted.Label" xml:space="preserve"><value>Clear completed</value></data>
+  <data name="ClearCompleted.AutomationProperties.Name" xml:space="preserve"><value>Clear completed results</value></data>
+  <data name="EmptyList.Text" xml:space="preserve"><value>Your session results will appear here. Clear a completed entry before submitting that file again.</value></data>
+  <data name="FileResults.AutomationProperties.Name" xml:space="preserve"><value>Image optimization results</value></data>
+  <data name="OriginalLabel.Text" xml:space="preserve"><value>Original size</value></data>
+  <data name="ResultLabel.Text" xml:space="preserve"><value>Resulting size</value></data>
+  <data name="SavingsLabel.Text" xml:space="preserve"><value>Saved</value></data>
+  <data name="SettingsHeading.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="MetadataToggle.Header" xml:space="preserve"><value>Remove nonessential metadata</value></data>
+  <data name="MetadataToggle.OffContent" xml:space="preserve"><value>Preserve metadata (recommended)</value></data>
+  <data name="MetadataToggle.OnContent" xml:space="preserve"><value>Remove only when proven safe</value></data>
+  <data name="MetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Remove nonessential metadata</value></data>
+  <data name="MetadataHelp.Text" xml:space="preserve"><value>Color profiles, orientation and playback must be preserved. If metadata cannot be removed selectively without impairing appearance, the original is left unchanged.</value></data>
+  <data name="SettingsTiming.Text" xml:space="preserve"><value>This setting is saved for future sessions and applies only to files submitted after the change. Queued and active files keep their original policy.</value></data>
+  <data name="AppearanceHelp.Text" xml:space="preserve"><value>Appearance follows Windows light, dark and contrast themes. Acrylic is preferred, with Mica or a system background when unavailable.</value></data>
+  <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
+  <data name="ErrorFormat" xml:space="preserve"><value>Could not complete the operation: {0}</value></data>
+  <data name="FilesOnly" xml:space="preserve"><value>Submit PNG, JPEG or WebP files. Folders and other activation types are not supported.</value></data>
+  <data name="Queued" xml:space="preserve"><value>Queued</value></data>
+  <data name="Processing" xml:space="preserve"><value>Processing</value></data>
+  <data name="ProcessingFormat" xml:space="preserve"><value>Optimizing {0}</value></data>
+  <data name="Idle" xml:space="preserve"><value>Ready. Results are kept only for this session.</value></data>
+  <data name="Closing" xml:space="preserve"><value>Closing: cancelling queued work and waiting for the active file to be safe...</value></data>
+  <data name="CancelledDetail" xml:space="preserve"><value>Cancelled. The original was not replaced.</value></data>
+  <data name="Optimized" xml:space="preserve"><value>Optimized</value></data>
+  <data name="NotSmaller" xml:space="preserve"><value>Not smaller</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Unsupported</value></data>
+  <data name="Unverifiable" xml:space="preserve"><value>Unverifiable</value></data>
+  <data name="Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="ChangedExternally" xml:space="preserve"><value>Changed externally</value></data>
+  <data name="BytesFormat" xml:space="preserve"><value>{0:N0} bytes</value></data>
+  <data name="SavingsFormat" xml:space="preserve"><value>{0:N0} bytes ({1:N2}%)</value></data>
+</root>
