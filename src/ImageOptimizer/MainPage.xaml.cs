@@ -2,6 +2,9 @@ using ImageOptimizer.Services;
 using ImageOptimizer.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Microsoft.Windows.Storage.Pickers;
@@ -74,6 +77,91 @@ public sealed partial class MainPage : Page
     }
 
     private void OnClearCompleted(object sender, RoutedEventArgs args) => ViewModel.ClearCompleted();
+
+    private void OnErrorClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+        {
+            ViewModel.Error = "";
+        }
+    }
+
+    private void OnFileContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        args.Handled = true;
+        bool pointerRequest = args.TryGetPosition(FileResults, out Windows.Foundation.Point position);
+        Submission? submission = FileResults.SelectedItem as Submission;
+        if (pointerRequest)
+        {
+            Windows.Foundation.Point hostPosition = FileResults.TransformToVisual(null).TransformPoint(position);
+            submission = VisualTreeHelper.FindElementsInHostCoordinates(hostPosition, FileResults)
+                .OfType<FrameworkElement>()
+                .Select(element => element.DataContext)
+                .OfType<Submission>()
+                .FirstOrDefault();
+        }
+
+        if (submission is null)
+        {
+            return;
+        }
+
+        FileResults.SelectedItem = submission;
+        MenuFlyout menu = (MenuFlyout)FileResults.Resources["FileContextMenu"];
+        if (pointerRequest)
+        {
+            menu.ShowAt(FileResults, new FlyoutShowOptions { Position = position });
+        }
+        else
+        {
+            menu.ShowAt(FileResults.ContainerFromItem(submission) as FrameworkElement ?? FileResults);
+        }
+    }
+
+    private async void OnOpenInViewer(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (FileResults.SelectedItem is not Submission submission)
+            {
+                throw new InvalidOperationException(Strings.Get("SelectFile"));
+            }
+
+            StorageFile file = await StorageFile.GetFileFromPathAsync(submission.Path);
+            if (!await Windows.System.Launcher.LaunchFileAsync(file))
+            {
+                throw new InvalidOperationException(Strings.Get("FileLaunchFailed"));
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+    }
+
+    private async void OnShowInExplorer(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (FileResults.SelectedItem is not Submission submission)
+            {
+                throw new InvalidOperationException(Strings.Get("SelectFile"));
+            }
+
+            StorageFile file = await StorageFile.GetFileFromPathAsync(submission.Path);
+            StorageFolder folder = await file.GetParentAsync();
+            Windows.System.FolderLauncherOptions options = new();
+            options.ItemsToSelect.Add(file);
+            if (!await Windows.System.Launcher.LaunchFolderAsync(folder, options))
+            {
+                throw new InvalidOperationException(Strings.Get("FolderLaunchFailed"));
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+    }
 
     private void OnDragOver(object sender, DragEventArgs args)
     {

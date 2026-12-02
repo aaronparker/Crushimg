@@ -14,6 +14,12 @@ public sealed partial class Submission : ObservableObject
 
     public string Path { get; }
     public string Name => System.IO.Path.GetFileName(Path);
+    public string IconPath => System.IO.Path.GetExtension(Path).ToLowerInvariant() switch
+    {
+        ".png" => "ms-appx:///Assets/png.png",
+        ".jpg" or ".jpeg" => "ms-appx:///Assets/jpeg.png",
+        _ => "ms-appx:///Assets/image.png"
+    };
     public MetadataPolicy MetadataPolicy { get; }
     public override string ToString() => Name;
 

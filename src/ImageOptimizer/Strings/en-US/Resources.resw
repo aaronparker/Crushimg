@@ -4,9 +4,9 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="AppTitle" xml:space="preserve"><value>Image optimizer</value></data>
+  <data name="AppTitle" xml:space="preserve"><value>Image Trimmer</value></data>
   <data name="OpenVerb" xml:space="preserve"><value>Optimize losslessly</value></data>
-  <data name="AppTitleBar.Title" xml:space="preserve"><value>Image optimizer</value></data>
+  <data name="AppTitleBar.Title" xml:space="preserve"><value>Image Trimmer</value></data>
   <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
   <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
@@ -16,6 +16,11 @@
   <data name="ClearCompleted.Label" xml:space="preserve"><value>Clear completed</value></data>
   <data name="ClearCompleted.AutomationProperties.Name" xml:space="preserve"><value>Clear completed results</value></data>
   <data name="FileResults.AutomationProperties.Name" xml:space="preserve"><value>Image optimization results</value></data>
+  <data name="OpenInViewer.Text" xml:space="preserve"><value>Open in default viewer</value></data>
+  <data name="ShowInExplorer.Text" xml:space="preserve"><value>Show in File Explorer</value></data>
+  <data name="SelectFile" xml:space="preserve"><value>Select an image file first.</value></data>
+  <data name="FileLaunchFailed" xml:space="preserve"><value>Windows could not open the file in its default viewer.</value></data>
+  <data name="FolderLaunchFailed" xml:space="preserve"><value>Windows could not show the file in File Explorer.</value></data>
   <data name="OriginalLabel.Text" xml:space="preserve"><value>Original size</value></data>
   <data name="ResultLabel.Text" xml:space="preserve"><value>Resulting size</value></data>
   <data name="SavingsLabel.Text" xml:space="preserve"><value>Saved</value></data>
@@ -25,16 +30,16 @@
   <data name="MetadataToggle.OnContent" xml:space="preserve"><value>Remove only when proven safe</value></data>
   <data name="MetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Remove nonessential metadata</value></data>
   <data name="MetadataHelp.Text" xml:space="preserve"><value>Color profiles, orientation and playback must be preserved. If metadata cannot be removed selectively without impairing appearance, the original is left unchanged.</value></data>
-  <data name="SettingsTiming.Text" xml:space="preserve"><value>This setting is saved for future sessions and applies only to files submitted after the change. Queued and active files keep their original policy.</value></data>
   <data name="AboutNavigation.Content" xml:space="preserve"><value>About</value></data>
   <data name="AboutNavigation.AutomationProperties.Name" xml:space="preserve"><value>About</value></data>
   <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
-  <data name="AboutName.Text" xml:space="preserve"><value>Image optimizer</value></data>
+  <data name="AboutName.Text" xml:space="preserve"><value>Image Trimmer</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>
   <data name="AboutVersion.Text" xml:space="preserve"><value>Version 1.0.0</value></data>
   <data name="AboutSafety.Text" xml:space="preserve"><value>Replaces the same file only when verified lossless and strictly smaller. No backup is kept. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="ErrorFormat" xml:space="preserve"><value>Could not complete the operation: {0}</value></data>
+  <data name="PackageIdentityRequired" xml:space="preserve"><value>Launch the installed MSIX app from Start or Open With. For development, use winapp run instead of the loose executable in the bin folder.</value></data>
   <data name="FilesOnly" xml:space="preserve"><value>Submit PNG, JPEG or WebP files. Folders and other activation types are not supported.</value></data>
   <data name="Queued" xml:space="preserve"><value>Queued</value></data>
   <data name="Processing" xml:space="preserve"><value>Processing</value></data>

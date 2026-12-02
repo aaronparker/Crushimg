@@ -62,6 +62,7 @@ try {
     $windows = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json)
     $main = $windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' } | Select-Object -First 1
     if (-not $main) { throw 'No real application window; UI tests cannot pass.' }
+    if ($main.title -ne 'Image Trimmer') { throw "Unexpected window title: $($main.title)" }
     $script:hwnd = [string]$main.hwnd
     $fixture = Join-Path $ArtifactDirectory 'ui-fixture.png'
     Add-Type -TypeDefinition @'
@@ -138,7 +139,7 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'About tab contains application and safety details' {
         Invoke-Ui @('invoke', 'AboutNavigation')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-        foreach ($label in @('About', 'Image optimizer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Replaces the same file only when verified lossless and strictly smaller')) {
+        foreach ($label in @('About', 'Image Trimmer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Replaces the same file only when verified lossless and strictly smaller')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         Save-Screenshot '03-about.png'
@@ -150,6 +151,7 @@ public static class ImageOptimizerUiFixture
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
         if ($tree.Contains('Appearance follows Windows light')) { throw 'Appearance information is still on Settings.' }
+        if ($tree.Contains('This setting is saved for')) { throw 'Settings timing information is still on Settings.' }
         Invoke-Ui @('invoke', 'FilesNavigation')
         Invoke-Ui @('invoke', 'SettingsItem')
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
@@ -181,6 +183,69 @@ public static class ImageOptimizerUiFixture
             throw 'The verified PNG was not optimized to a smaller file.'
         }
         Save-Screenshot '04-result.png'
+    }
+    Test-Ui 'File rows are selectable and expose mouse and keyboard context actions' {
+        Invoke-Ui @('click', 'ui-fixture.png', '--type', 'Text', '--right')
+        Invoke-Ui @('wait-for', 'OpenInViewer', '-t', '3000')
+        Invoke-Ui @('wait-for', 'ShowInExplorer', '-t', '3000')
+        Save-Screenshot '05-file-context.png'
+        Invoke-Ui @('send-keys', 'esc', '--via', 'send-input')
+        $row = Invoke-Ui @('get-property', 'ui-fixture.png', '--type', 'ListItem', '--json') | ConvertFrom-Json
+        if ($row.properties.IsSelected -ne 'True') { throw 'Right-click did not select the file row.' }
+        Invoke-Ui @('focus', 'ui-fixture.png', '--type', 'ListItem')
+        Invoke-Ui @('send-keys', 'shift+f10', '--via', 'send-input')
+        Invoke-Ui @('wait-for', 'OpenInViewer', '-t', '3000')
+        Invoke-Ui @('wait-for', 'ShowInExplorer', '-t', '3000')
+        Invoke-Ui @('invoke', 'ShowInExplorer')
+        $shell = New-Object -ComObject Shell.Application
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        do {
+            $selectedFiles = @($shell.Windows() | ForEach-Object {
+                if ($_.Document -and $_.Document.SelectedItems) {
+                    $_.Document.SelectedItems() | ForEach-Object { $_.Path }
+                }
+            })
+            if ($fixture -in $selectedFiles) { break }
+            Start-Sleep -Milliseconds 200
+        } until ([DateTime]::UtcNow -gt $deadline)
+        if ($fixture -notin $selectedFiles) { throw 'File Explorer did not select the requested file.' }
+    }
+    Test-Ui 'Default viewer requests succeed and missing files report an error' {
+        Invoke-Ui @('focus', 'ui-fixture.png', '--type', 'ListItem')
+        Invoke-Ui @('click', 'ui-fixture.png', '--type', 'Text', '--right')
+        Invoke-Ui @('invoke', 'OpenInViewer')
+        Start-Sleep -Seconds 2
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        if ($tree.Contains('Could not complete the operation:')) { throw 'The viewer launch failed.' }
+        $missing = "$fixture.missing"
+        Move-Item -LiteralPath $fixture -Destination $missing
+        try {
+            Invoke-Ui @('focus', 'ui-fixture.png', '--type', 'ListItem')
+            Invoke-Ui @('click', 'ui-fixture.png', '--type', 'Text', '--right')
+            Invoke-Ui @('invoke', 'OpenInViewer')
+            Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '5000')
+            Save-Screenshot '06-missing-file-error.png'
+            foreach ($tab in @('SettingsItem', 'AboutNavigation')) {
+                Invoke-Ui @('invoke', $tab)
+                $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+                if ($tree.Contains('Could not complete the operation:')) { throw 'The message banner appears outside Images.' }
+            }
+            Invoke-Ui @('invoke', 'FilesNavigation')
+            Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '3000')
+            Invoke-Ui @('invoke', 'CloseButton', '--root', 'ErrorBanner', '--type', 'Button')
+            $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+            if ($tree.Contains('Could not complete the operation:')) { throw 'The banner did not dismiss.' }
+            Invoke-Ui @('invoke', 'AboutNavigation')
+            Invoke-Ui @('invoke', 'FilesNavigation')
+            $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+            if ($tree.Contains('Could not complete the operation:')) { throw 'Navigation restored a dismissed message.' }
+            Invoke-Ui @('click', 'ui-fixture.png', '--type', 'Text', '--right')
+            Invoke-Ui @('invoke', 'OpenInViewer')
+            Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '5000')
+            Invoke-Ui @('invoke', 'CloseButton', '--root', 'ErrorBanner', '--type', 'Button')
+        } finally {
+            Move-Item -LiteralPath $missing -Destination $fixture
+        }
     }
     Test-Ui 'Open With routes to one window and suppresses duplicate entries' {
         Add-Type -TypeDefinition @'

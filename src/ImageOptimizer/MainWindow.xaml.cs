@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
         SetBackdrop();
         accessibility.Changed += OnHighContrastChanged;
         Root.ActualThemeChanged += OnActualThemeChanged;
+        Root.Loaded += OnRootLoaded;
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
     }
@@ -57,11 +58,38 @@ public sealed partial class MainWindow : Window
         Root.Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
     }
 
-    private void OnActualThemeChanged(FrameworkElement sender, object args) => SetBackdrop();
+    private void SetCaptionColors()
+    {
+        AppWindowTitleBar titleBar = AppWindow.TitleBar;
+        titleBar.PreferredTheme = accessibility.HighContrast
+            ? TitleBarTheme.UseDefaultAppMode
+            : Root.ActualTheme == ElementTheme.Dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
+        Windows.UI.Color? foreground = accessibility.HighContrast
+            ? null
+            : ((SolidColorBrush)AppTitleBar.Foreground).Color;
+        titleBar.ButtonForegroundColor = foreground;
+        titleBar.ButtonHoverForegroundColor = foreground;
+        titleBar.ButtonPressedForegroundColor = foreground;
+    }
+
+    private void OnRootLoaded(object sender, RoutedEventArgs args) => SetCaptionColors();
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        // Descendant theme-resource brushes update after the root's theme event.
+        if (!DispatcherQueue.TryEnqueue(SetCaptionColors))
+        {
+            System.Diagnostics.Trace.TraceError("Could not dispatch a caption theme change during shutdown.");
+        }
+    }
 
     private void OnHighContrastChanged(ThemeSettings sender, object args)
     {
-        if (!DispatcherQueue.TryEnqueue(SetBackdrop))
+        if (!DispatcherQueue.TryEnqueue(() =>
+        {
+            SetBackdrop();
+            SetCaptionColors();
+        }))
         {
             System.Diagnostics.Trace.TraceError("Could not dispatch a contrast theme change during shutdown.");
         }
@@ -98,6 +126,7 @@ public sealed partial class MainWindow : Window
     {
         accessibility.Changed -= OnHighContrastChanged;
         Root.ActualThemeChanged -= OnActualThemeChanged;
+        Root.Loaded -= OnRootLoaded;
     }
 
     [DllImport("user32.dll")]

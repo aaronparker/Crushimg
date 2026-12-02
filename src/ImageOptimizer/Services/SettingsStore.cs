@@ -9,7 +9,7 @@ public sealed class SettingsStore : ISettingsStore
 
     public MetadataPolicy Load()
     {
-        object? value = ApplicationData.Current.LocalSettings.Values[PolicyKey];
+        object? value = GetApplicationData().LocalSettings.Values[PolicyKey];
         if (value is null)
         {
             return MetadataPolicy.Preserve;
@@ -25,6 +25,18 @@ public sealed class SettingsStore : ISettingsStore
 
     public void Save(MetadataPolicy policy)
     {
-        ApplicationData.Current.LocalSettings.Values[PolicyKey] = policy.ToString();
+        GetApplicationData().LocalSettings.Values[PolicyKey] = policy.ToString();
+    }
+
+    private static ApplicationData GetApplicationData()
+    {
+        try
+        {
+            return ApplicationData.Current;
+        }
+        catch (InvalidOperationException exception) when (exception.HResult == unchecked((int)0x80073D54))
+        {
+            throw new InvalidOperationException(Strings.Get("PackageIdentityRequired"), exception);
+        }
     }
 }
