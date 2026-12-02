@@ -8,6 +8,17 @@ namespace ImageOptimizer.App.Tests;
 public sealed class SubmissionQueueTests
 {
     [TestMethod]
+    [DataRow("image.PNG", "png.png")]
+    [DataRow("image.jpg", "jpeg.png")]
+    [DataRow("image.JPEG", "jpeg.png")]
+    [DataRow("image.WeBp", "image.png")]
+    public void SubmissionsUseTheSuppliedFormatIcon(string path, string icon)
+    {
+        Submission submission = new(path, MetadataPolicy.Preserve, Text);
+        Assert.AreEqual("ms-appx:///Assets/" + icon, submission.IconPath);
+    }
+
+    [TestMethod]
     public async Task SubmissionsCapturePolicyAndRejectDuplicatesUntilCleared()
     {
         ControlledOptimizer optimizer = new();

@@ -156,6 +156,15 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                         byte[]? restored = PngCandidate.RestoreOriginalChunks(encodingInput, candidate);
                         if (restored is null)
                         {
+                            byte[]? structurePreservingCandidate = EncodePngWithOriginalColorType(image, encodingInput);
+                            if (structurePreservingCandidate is not null)
+                            {
+                                restored = PngCandidate.RestoreOriginalChunks(encodingInput, structurePreservingCandidate);
+                            }
+                        }
+
+                        if (restored is null)
+                        {
                             if (metadataPolicy == MetadataPolicy.Preserve)
                             {
                                 return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
@@ -208,6 +217,35 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             return new OptimizationResult(OptimizationStatus.Failed, length, length,
                 string.Format(Messages.GetString("Error")!, ex.Message));
         }
+    }
+
+    private static byte[]? EncodePngWithOriginalColorType(MagickImage image, byte[] original)
+    {
+        if (original.Length < 29)
+        {
+            return null;
+        }
+
+        ColorType? colorType = original[25] switch
+        {
+            0 => ColorType.Grayscale,
+            2 => ColorType.TrueColor,
+            3 => ColorType.Palette,
+            4 => ColorType.GrayscaleAlpha,
+            6 => ColorType.TrueColorAlpha,
+            _ => null
+        };
+        if (colorType is null)
+        {
+            return null;
+        }
+
+        return image.ToByteArray(new PngWriteDefines
+        {
+            BitDepth = original[24],
+            ColorType = colorType,
+            PreserveColorMap = colorType == ColorType.Palette
+        });
     }
 
     private static OptimizationResult Publish(string path, byte[] original, byte[] candidate,

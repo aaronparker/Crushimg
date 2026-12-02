@@ -1,8 +1,10 @@
-# Image optimizer
+# Image Trimmer
 
-A single-window, .NET 10 / WinUI 3 utility for best-effort **strictly lossless** image optimization with Magick.NET. Drop PNG, JPEG or WebP files, choose **Open files**, or use File Explorer's **Open with > Image optimizer**. Processing starts immediately and never changes the default image viewer.
+A single-window, .NET 10 / WinUI 3 utility for best-effort **strictly lossless** image optimization with Magick.NET. Drop PNG, JPEG or WebP files, choose **Open files**, or use File Explorer's **Open with > Image Trimmer**. Processing starts immediately and never changes the default image viewer.
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can update the same file. There is no permanent backup. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
+
+Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the image in its default viewer or show it selected in File Explorer.
 
 ## Requirements and support
 
@@ -11,11 +13,13 @@ Each session result shows the file name, original and resulting size, saved byte
 - The app bundles .NET and Windows App SDK runtimes; no separate ImageMagick installation is required.
 - Atomic updates currently require a writable **local NTFS** file with functioning Transactional NTFS (TxF). Network shares, ReFS, unavailable transactions, linked files and other unverifiable cases are skipped rather than using an unsafe overwrite.
 
-Windows 11 x64 development execution and cross-compilation/package generation for ARM64 are verified. Native ARM64 execution, Server 2025 deployment, contrast themes and every supported Windows release still require testing on the corresponding machines. Microsoft's current [Windows App SDK support table](https://learn.microsoft.com/windows/apps/windows-app-sdk/support) does not explicitly list Server 2025; this repository does **not** claim vendor-certified Server 2025 support.
+Windows 11 x64 development execution, a native ARM64 packaged development launch, and Release builds for both architectures are verified. Full ARM64 scenario coverage, Server 2025 deployment, contrast themes and every supported Windows release still require testing on the corresponding machines. Microsoft's current [Windows App SDK support table](https://learn.microsoft.com/windows/apps/windows-app-sdk/support) does not explicitly list Server 2025; this repository does **not** claim vendor-certified Server 2025 support.
 
 ## Behavior
 
 The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. The saved policy is captured when each file is submitted, so changing it does not affect queued or active work. Results are not persisted.
+
+The dismissible message banner appears only on Images. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
 
 Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 16 million pixels are left unchanged with an explanation.
 
@@ -23,9 +27,13 @@ Duplicate paths are ignored while present in the list. **Clear completed** remov
 
 Appearance follows Windows light/dark/contrast settings. The window prefers desktop Acrylic (an intentional exception to the usual transient-only Acrylic guidance), falls back to Mica when unavailable, and uses the system background in high contrast or without supported materials.
 
+Caption buttons follow the current app theme, using dark glyphs in light mode and light glyphs in dark mode. To check a running app's rendered caption colors, run `.\scripts\Test-CaptionColors.ps1 -AppPid <ProcessId> -Theme Light -ArtifactDirectory .\artifacts\caption-light` (or use `-Theme Dark` for an app already in dark mode). The check captures each caption button; it does not change Windows settings.
+
 ## Build and test
 
 Install the .NET 10 SDK, Windows development tools and [WinApp CLI](https://github.com/microsoft/WinAppCli) 0.8 or newer. Developer Mode is needed for development registration. The projects use pinned NuGet packages and do not require Visual Studio or the Native AOT toolchain for ordinary JIT builds.
+
+Do not launch the loose `ImageOptimizer.exe` from a `bin` folder. Settings require MSIX package identity; for development, use `winapp run`, and for normal use install the MSIX bundle and launch **Image Trimmer** from Start or File Explorer's **Open with** menu.
 
 ```powershell
 dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=x64
@@ -41,7 +49,7 @@ Use the returned process ID and AUMID for the local UI checks, on an unlocked te
 .\scripts\Test-Ui.ps1 -AppPid <ProcessId> -Aumid '<AUMID>' -ArtifactDirectory .\artifacts\ui
 ```
 
-The UI script exercises real navigation, settings, successful lossless PNG optimization through the file picker, Open With activation, duplicate suppression, clearing and accessible names. Its generated, deliberately uncompressed fixture is not a representative savings benchmark. Inspect its JSON report and screenshots. Manual release checks must also cover drag/drop from Explorer, keyboard-only navigation, narrow windows, Windows light/dark/contrast transitions, closing during a large native optimization, native ARM64 and Server 2025 Desktop Experience.
+The UI script exercises real navigation, settings, successful lossless PNG optimization through the file picker, file selection and context actions, missing-file errors, Open With activation, duplicate suppression, clearing and accessible names. It opens File Explorer and the default image viewer, so run it on a test desktop. Its generated, deliberately uncompressed fixture is not a representative savings benchmark. Inspect its JSON report and screenshots. Manual release checks must also cover drag/drop from Explorer, keyboard-only navigation, narrow windows, Windows light/dark/contrast transitions, closing during a large native optimization, native ARM64 and Server 2025 Desktop Experience.
 
 ## Direct MSIX distribution
 

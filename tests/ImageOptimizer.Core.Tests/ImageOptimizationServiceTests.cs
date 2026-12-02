@@ -59,6 +59,52 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
+    public async Task OpaqueAlphaPngIsOptimizedWithoutChangingPixelsOrChannelLayout()
+    {
+        string path = Path.Combine(directory, "opaque-alpha.png");
+        const int width = 7;
+        int height = width;
+        using MemoryStream png = new();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, (uint)width);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), (uint)height);
+        header[8] = 8;
+        header[9] = 6;
+        WriteChunk(png, "IHDR", header);
+        byte[] raw = new byte[height * (1 + width * 4)];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int offset = y * (1 + width * 4) + 1 + x * 4;
+                raw[offset] = 255;
+                raw[offset + 1] = 0;
+                raw[offset + 2] = 0;
+                raw[offset + 3] = 255;
+            }
+        }
+
+        using MemoryStream compressed = new();
+        using (ZLibStream compressor = new(compressed, CompressionLevel.NoCompression, leaveOpen: true))
+        {
+            compressor.Write(raw);
+        }
+
+        WriteChunk(png, "IDAT", compressed.ToArray());
+        WriteChunk(png, "IEND", []);
+        byte[] original = png.ToArray();
+        File.WriteAllBytes(path, original);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsTrue(result.ResultBytes < result.OriginalBytes);
+        byte[] optimized = File.ReadAllBytes(path);
+        Assert.IsTrue(CandidateVerifier.Verify(original, optimized, ImageFormat.Png, MetadataPolicy.Preserve).Accepted);
+        Assert.AreEqual((byte)6, optimized[25]);
+    }
+
+    [TestMethod]
     public async Task SmallerVerifiedPngIsCommittedAtomically()
     {
         string path = Path.Combine(directory, "uncompressed.png");
