@@ -13,6 +13,8 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="FilesNavigation" x:Uid="FilesNavigation" Icon="Pictures"
                                     AutomationProperties.AutomationId="FilesNavigation" />
+                <NavigationViewItem x:Name="AboutNavigation" x:Uid="AboutNavigation" Icon="Help"
+                                    AutomationProperties.AutomationId="AboutNavigation" />
             </NavigationView.MenuItems>
             <Grid Padding="24,12,24,24" RowSpacing="12">
                 <Grid.RowDefinitions>
@@ -32,9 +34,6 @@
                     <StackPanel Spacing="8">
                         <TextBlock x:Uid="FilesHeading" Style="{ThemeResource TitleTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level1" />
-                        <TextBlock x:Uid="DropHelp" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock x:Uid="SafetyHelp" Style="{ThemeResource CaptionTextBlockStyle}"
-                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <CommandBar Grid.Row="1" Background="{x:Null}" DefaultLabelPosition="Right"
                                 HorizontalContentAlignment="Left">
@@ -47,8 +46,8 @@
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1" CornerRadius="{ThemeResource OverlayCornerRadius}" />
-                        <TextBlock x:Uid="EmptyList" Margin="24" TextWrapping="Wrap"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <TextBlock x:Uid="DropHelp" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
+                                   MaxWidth="640" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Submissions.Count), Mode=OneWay}"
                                    Style="{ThemeResource BodyTextBlockStyle}" />
                         <ListView ItemsSource="{x:Bind ViewModel.Submissions, Mode=OneTime}" SelectionMode="None"
@@ -117,7 +116,21 @@
                                       AutomationProperties.AutomationId="MetadataToggle" />
                         <TextBlock x:Uid="MetadataHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
                         <TextBlock x:Uid="SettingsTiming" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-                        <TextBlock x:Uid="AppearanceHelp" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="AboutPanel" Grid.Row="1" Visibility="Collapsed"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+                        <TextBlock x:Uid="AboutHeading" Style="{ThemeResource TitleTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level1" />
+                        <TextBlock x:Uid="AboutName" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock x:Uid="AboutDetails" TextWrapping="Wrap"
+                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                        <TextBlock x:Uid="AboutVersion" TextWrapping="Wrap"
+                                   Style="{ThemeResource CaptionTextBlockStyle}" />
+                        <TextBlock x:Uid="AboutSafety" TextWrapping="Wrap"
+                                   Style="{ThemeResource BodyTextBlockStyle}" />
                     </StackPanel>
                 </ScrollViewer>
                 <TextBlock Grid.Row="2" Text="{x:Bind ViewModel.Activity, Mode=OneWay}" TextWrapping="Wrap"

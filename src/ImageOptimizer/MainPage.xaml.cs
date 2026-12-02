@@ -33,13 +33,15 @@ public sealed partial class MainPage : Page
 
     private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (FilesPanel is null || SettingsPanel is null)
+        if (FilesPanel is null || SettingsPanel is null || AboutPanel is null)
         {
             return;
         }
 
-        FilesPanel.Visibility = args.IsSettingsSelected ? Visibility.Collapsed : Visibility.Visible;
+        bool isAboutSelected = ReferenceEquals(args.SelectedItem, AboutNavigation);
+        FilesPanel.Visibility = args.IsSettingsSelected || isAboutSelected ? Visibility.Collapsed : Visibility.Visible;
         SettingsPanel.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
+        AboutPanel.Visibility = isAboutSelected ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnOpenFiles(object sender, RoutedEventArgs args)

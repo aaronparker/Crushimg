@@ -15,7 +15,7 @@ Windows 11 x64 development execution and cross-compilation/package generation fo
 
 ## Behavior
 
-The Images and Settings views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. The saved policy is captured when each file is submitted, so changing it does not affect queued or active work. Results are not persisted.
+The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. The saved policy is captured when each file is submitted, so changing it does not affect queued or active work. Results are not persisted.
 
 Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 16 million pixels are left unchanged with an explanation.
 

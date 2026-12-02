@@ -126,13 +126,30 @@ public static class ImageOptimizerUiFixture
         Invoke-Ui @('invoke', 'ClearCompleted')
         Invoke-Ui @('wait-for', 'OpenFiles', '-t', '3000')
         if ((Get-ResultCount) -ne 0) { throw 'Expected no session results.' }
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        foreach ($label in @('Optimize images', 'Drop PNG, JPEG or WebP')) {
+            if (-not $tree.Contains($label)) { throw "Missing empty-state content: $label" }
+        }
+        foreach ($label in @('Smaller files. The same image.', 'Your session results will appear here.', 'Results are kept only for this session', 'Replaces the same file only')) {
+            if ($tree.Contains($label)) { throw "Unexpected content on Images: $label" }
+        }
         Save-Screenshot '01-images.png'
+    }
+    Test-Ui 'About tab contains application and safety details' {
+        Invoke-Ui @('invoke', 'AboutNavigation')
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        foreach ($label in @('About', 'Image optimizer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Replaces the same file only when verified lossless and strictly smaller')) {
+            if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
+        }
+        Save-Screenshot '03-about.png'
     }
     Test-Ui 'Settings in the same window and default metadata preservation' {
         Invoke-Ui @('invoke', 'SettingsItem')
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'Off', '-t', '3000')
         Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-on')
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        if ($tree.Contains('Appearance follows Windows light')) { throw 'Appearance information is still on Settings.' }
         Invoke-Ui @('invoke', 'FilesNavigation')
         Invoke-Ui @('invoke', 'SettingsItem')
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
@@ -163,7 +180,7 @@ public static class ImageOptimizerUiFixture
         if (-not $tree.Contains('Optimized') -or (Get-Item -LiteralPath $fixture).Length -ge $originalLength) {
             throw 'The verified PNG was not optimized to a smaller file.'
         }
-        Save-Screenshot '03-result.png'
+        Save-Screenshot '04-result.png'
     }
     Test-Ui 'Open With routes to one window and suppresses duplicate entries' {
         Add-Type -TypeDefinition @'
