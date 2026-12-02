@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Policy" xml:space="preserve"><value>The metadata policy is not supported.</value></data>
+  <data name="Extension" xml:space="preserve"><value>The file extension is not supported.</value></data>
+  <data name="FileType" xml:space="preserve"><value>Directories, reparse points, and read-only files are not supported.</value></data>
+  <data name="Identity" xml:space="preserve"><value>The file identity could not be verified.</value></data>
+  <data name="Links" xml:space="preserve"><value>Hard-linked files and reparse points are not supported.</value></data>
+  <data name="Limit" xml:space="preserve"><value>The file exceeds the input size or image dimension limit.</value></data>
+  <data name="WebP" xml:space="preserve"><value>Exact WebP preservation cannot currently be verified; the original was not changed.</value></data>
+  <data name="Invalid" xml:space="preserve"><value>The file is corrupt or does not match its extension.</value></data>
+  <data name="Animated" xml:space="preserve"><value>Animated or multi-image files are not supported.</value></data>
+  <data name="Dimensions" xml:space="preserve"><value>The decoded dimensions could not be verified.</value></data>
+  <data name="VerifyStructure" xml:space="preserve"><value>The image structure could not be verified.</value></data>
+  <data name="VerifyMetadata" xml:space="preserve"><value>Metadata or image encoding properties changed.</value></data>
+  <data name="VerifyDisplay" xml:space="preserve"><value>Decoded display properties changed.</value></data>
+  <data name="VerifyPixels" xml:space="preserve"><value>Decoded pixel samples changed.</value></data>
+  <data name="Verified" xml:space="preserve"><value>The candidate passed lossless verification.</value></data>
+  <data name="Optimized" xml:space="preserve"><value>The verified lossless candidate was committed atomically.</value></data>
+  <data name="OptimizedRemoval" xml:space="preserve"><value>The verified candidate was committed atomically. Only JPEG comments or PNG timestamps and plain Comment text were removed; all other metadata was retained.</value></data>
+  <data name="RemovalUnavailable" xml:space="preserve"><value>No metadata can be safely removed under this policy; the original was not changed.</value></data>
+  <data name="Changed" xml:space="preserve"><value>The original changed before the atomic commit; it was not modified.</value></data>
+  <data name="TransactionUnavailable" xml:space="preserve"><value>Atomic transaction unavailable; the original was not changed: {0}</value></data>
+  <data name="Cleanup" xml:space="preserve"><value>Temporary candidate cleanup failed: {0}</value></data>
+  <data name="NotSmaller" xml:space="preserve"><value>The lossless candidate is not smaller; the original was not changed.</value></data>
+  <data name="Publication" xml:space="preserve"><value>A smaller candidate was found, but race-safe atomic replacement is unavailable; the original was not changed.</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Optimization was cancelled; the original was not changed.</value></data>
+  <data name="Error" xml:space="preserve"><value>Could not examine the file: {0}</value></data>
+</root>

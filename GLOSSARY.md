@@ -1,0 +1,33 @@
+# Image optimization
+
+A desktop tool for reducing image file size without changing the image people see.
+
+## Language
+
+**Original**:
+The submitted image file, which remains untouched unless a **Verified candidate** is strictly smaller.
+_Avoid_: Backup, source copy
+
+**Lossless optimization**:
+A reduction in encoded file size that preserves decoded pixels, transparency, display characteristics and animation playback exactly.
+_Avoid_: Visually lossless, quality reduction
+
+**Candidate**:
+A proposed replacement for an **Original**, not yet accepted as a **Verified candidate**.
+_Avoid_: Optimized original
+
+**Verified candidate**:
+A **Candidate** whose decoded pixels, display characteristics and playback match the **Original**, with metadata preserved according to the submission's **Metadata policy**.
+_Avoid_: Probably lossless
+
+**Metadata policy**:
+The choice to preserve metadata or remove only metadata proven unnecessary to the image's appearance and playback.
+_Avoid_: Strip everything
+
+**Submission**:
+A file accepted for processing with the **Metadata policy** in effect at that moment.
+_Avoid_: Folder, batch setting
+
+**Session result**:
+A submission's status, original size, resulting size and savings, retained only until cleared or the window closes.
+_Avoid_: History, saved report

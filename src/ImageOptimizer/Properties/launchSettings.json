@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "ImageOptimizer (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "ImageOptimizer (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

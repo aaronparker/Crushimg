@@ -1,0 +1,96 @@
+# Optimization safety
+
+This document states the requirements an optimization must meet before an original file is replaced, and describes the commit mechanism. "Must" sections are requirements. They are not claims that every format path already meets them; each path has to be shown to meet them by its own verification.
+
+## Scope and pinned dependency
+
+- Package: `Magick.NET-Q16-AnyCPU` 15.1.1. The Q16 build keeps up to 16 bits per channel. The package ships native payloads for Windows x64 and Windows arm64.
+- Policy: an original is replaced only when the candidate is verified and smaller. Anything else leaves the original unchanged and reports a skipped or unverifiable result.
+
+## JPEG: lossless versus Compress
+
+Magick.NET's `JpegOptimizer` has two entry points with different guarantees:
+
+- `LosslessCompress` is documented as lossless and does not overwrite the file unless the result is smaller.
+- `Compress` is documented as sometimes decoding and re-encoding, "a small quality reduction". It must not be used where pixel-exact output is required.
+
+Requirement: a mode promising no pixel change must use the lossless path only. The result must still be checked independently, not trusted from the method name.
+
+Sources: [JpegOptimizer.cs](https://raw.githubusercontent.com/dlemstra/Magick.NET/main/src/Magick.NET/ImageOptimizers/JpegOptimizer.cs), [ImageOptimizer.cs](https://raw.githubusercontent.com/dlemstra/Magick.NET/main/src/Magick.NET/ImageOptimizers/ImageOptimizer.cs), [PngOptimizer.cs](https://raw.githubusercontent.com/dlemstra/Magick.NET/main/src/Magick.NET/ImageOptimizers/PngOptimizer.cs).
+
+## WebP
+
+The built-in `ImageOptimizer` registers only JPEG, PNG, ICO and GIF optimizers (`CreateImageOptimizers`). It has no WebP optimizer, so WebP needs a separate encode through ImageMagick.
+
+ImageMagick's [WebP reference](https://imagemagick.org/webp/) lists these options for a lossless attempt:
+
+- `lossless=true` encodes without quality loss. Quality 100 or more also sets lossless, and `webp:lossless=false` can override that.
+- `quality=100`.
+- `exact=true` preserves RGB values under transparent pixels. It is off by default.
+- `method=6`, the slowest and most thorough search (default 4).
+
+These settings are intended to preserve hidden RGB data, but the output must be verified independently. A candidate is accepted only if decoding it gives the same pixel data, including RGB under alpha 0, as decoding the original. Passing the settings is not proof.
+
+## Animation
+
+Animated PNG (APNG) and animated WebP must be skipped unless exact frame content, frame order, durations, loop count, disposal and blend behaviour can be shown equal between original and candidate. If this cannot be shown, the result is skipped. No best-effort re-encode of the first frame.
+
+## Metadata
+
+- Default: preserve all metadata, including ICC profile, EXIF, XMP and orientation.
+- Removal currently permits JPEG COM segments, PNG tIME and plain tEXt with the exact keyword `Comment`. ICC, EXIF, XMP, orientation and other records remain intact.
+- WebP removal and inputs without eligible records are left unchanged with an Unverifiable explanation; removal never silently behaves as preservation.
+- If preservation cannot be confirmed in the candidate and removal is not within the safe set, skip.
+
+PNG candidates use Magick.NET's lossless optimizer, then restore the original non-IDAT chunks only when IHDR, palette and transparency records are unchanged. Verification checks CRCs and the resulting decoded samples. Unknown PNG chunks must be ancillary and explicitly safe to copy; otherwise they are unverifiable. JPEG MPF/multi-picture structures and unknown WebP chunk types are skipped. Inputs are limited to 32 MiB and 16 million pixels; expanded compressed PNG metadata is capped at 4 MiB before native decoding.
+
+The [PNG chunk naming rules](https://www.libpng.org/pub/png/spec/1.2/PNG-Structure.html#Chunk-naming-conventions) require editors not to copy unknown unsafe chunks after changing critical chunks, including IDAT. Retaining those records byte-for-byte would not establish their validity.
+
+## Acceptance conditions
+
+A candidate replaces the original only when all of these hold:
+
+1. It decodes without error and has the same dimensions and channel layout (bit depth up to 16 bits preserved).
+2. Pixel data match as required by the mode, checked independently of the encoder.
+3. Metadata policy above is satisfied.
+4. The file is not animated, or animation equality is shown.
+5. The candidate is strictly smaller.
+6. The original is unchanged since it was read, checked inside the transaction (next section).
+
+## Commit mechanism: Transactional NTFS (TxF)
+
+The commit is implemented on local Windows NTFS volumes with Kernel Transaction Manager transactions:
+
+1. `CreateTransaction` creates a transaction.
+2. `CreateFileTransactedW` opens the original with `GENERIC_READ | GENERIC_WRITE` and a share mode permitting reads.
+3. Inside the transaction, compare the file's initial identity, last-write time and attributes, and its SHA-256, with the values recorded when the original was read.
+4. Write the verified smaller candidate through the same transactional file handle.
+5. Flush, check cancellation, then call `CommitTransaction`.
+6. Closing the transaction handle without committing rolls the change back.
+
+Regression tests run on real Windows and cover:
+
+- Old bytes stay visible to outside readers until commit.
+- Writes and renames by others fail while the transaction is active.
+- Cancellation after staged writes rolls back.
+- A replacement file with byte-identical content but a different identity is rejected.
+
+There is no hash-then-rename fallback, because that leaves a gap between check and replace. If TxF is unavailable or unsupported, the original is left unchanged and the result is Unverifiable.
+
+References: [CreateFileTransactedW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createfiletransactedw), [CommitTransaction](https://learn.microsoft.com/en-us/windows/win32/api/ktmw32/nf-ktmw32-committransaction).
+
+## Limitation: TxF is discouraged for new applications
+
+Microsoft [advises against TxF](https://learn.microsoft.com/en-us/windows/win32/fileio/deprecation-of-txf) for new applications. It says the APIs may be unavailable in future Windows versions and recommends alternatives. This is a conditional limitation, not universal support:
+
+- Works only where TxF is present, on local NTFS.
+- ReFS and SMB/network paths are unsupported; those files come back Unverifiable and unchanged.
+- A future Windows release may remove TxF. The result for every file then becomes Unverifiable until the commit mechanism is replaced.
+
+The product must show this to users (for example, an Unverifiable reason naming TxF/volume support), not hide it.
+
+## Release validation limits
+
+Tested: the regression tests above on the Windows environments actually used in development.
+
+Not tested: Windows Server 2025 and native Windows ARM64 hardware. The arm64 native payload is shipped by the package, but running on real ARM64 has not been verified. Do not describe either as supported until a recorded test run exists.

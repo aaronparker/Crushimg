@@ -1,0 +1,270 @@
+param(
+    [Parameter(Mandatory)][int]$AppPid,
+    [Parameter(Mandatory)][string]$Aumid,
+    [Parameter(Mandatory)][string]$ArtifactDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$previousWorkflow = $env:WINAPP_UI_WORKFLOW_ID
+$env:WINAPP_UI_WORKFLOW_ID = [guid]::NewGuid().ToString('N')
+$results = [Collections.Generic.List[object]]::new()
+$screenshots = [Collections.Generic.List[string]]::new()
+$ArtifactDirectory = [IO.Path]::GetFullPath($ArtifactDirectory)
+New-Item -ItemType Directory -Force -Path $ArtifactDirectory | Out-Null
+
+function Invoke-Checked {
+    param([string[]]$Arguments)
+    $output = @(& winapp @Arguments)
+    if ($LASTEXITCODE -ne 0) { throw "winapp failed: $($Arguments -join ' '): $($output -join "`n")" }
+    $output
+}
+
+function Invoke-Ui {
+    param([string[]]$Arguments, [string]$Window)
+    $selector = if ($Window) { @('-w', $Window) } else { @('-a', "$AppPid") }
+    Invoke-Checked (@('ui') + $Arguments + $selector)
+}
+
+function Test-Ui {
+    param([string]$Name, [scriptblock]$Body)
+    try {
+        & $Body | Out-Null
+        $results.Add(@{ name = $Name; status = 'PASS' })
+    } catch {
+        $results.Add(@{ name = $Name; status = 'FAIL'; detail = "$_" })
+    }
+}
+
+function Save-Screenshot {
+    param([string]$Name)
+    $file = Join-Path $ArtifactDirectory $Name
+    Invoke-Ui @('screenshot', '--output', $file) -Window $script:hwnd | Out-Null
+    if (-not (Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -eq 0) {
+        throw "Screenshot missing: $file"
+    }
+    $screenshots.Add($file)
+}
+
+function Get-ResultCount {
+    $tree = Invoke-Ui @('inspect', 'FileResults', '--depth', '8', '--json') | ConvertFrom-Json
+    function Get-Nodes($nodes) {
+        foreach ($node in $nodes) {
+            $node
+            Get-Nodes $node.children
+        }
+    }
+    @(Get-Nodes @($tree.windows | ForEach-Object { $_.elements }) |
+        Where-Object { $_.type -eq 'ListItem' }).Count
+}
+
+try {
+    $windows = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json)
+    $main = $windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' } | Select-Object -First 1
+    if (-not $main) { throw 'No real application window; UI tests cannot pass.' }
+    $script:hwnd = [string]$main.hwnd
+    $fixture = Join-Path $ArtifactDirectory 'ui-fixture.png'
+    Add-Type -TypeDefinition @'
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+public static class ImageOptimizerUiFixture
+{
+    public static void Create(string path)
+    {
+        using FileStream file = File.Create(path);
+        file.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(0, 4), 64);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4, 4), 64);
+        header[8] = 8;
+        header[9] = 6;
+        Chunk(file, "IHDR", header);
+        using MemoryStream data = new MemoryStream();
+        using (ZLibStream compressor = new ZLibStream(data, CompressionLevel.NoCompression, true))
+        {
+            for (int y = 0; y < 64; y++)
+            {
+                compressor.WriteByte(0);
+                for (int x = 0; x < 64; x++)
+                    compressor.Write(new byte[] { (byte)(x * 4), (byte)(y * 4), (byte)((x + y) * 2), (byte)(x * 4) });
+            }
+        }
+        Chunk(file, "IDAT", data.ToArray());
+        Chunk(file, "IEND", Array.Empty<byte>());
+    }
+    private static void Chunk(Stream file, string name, byte[] payload)
+    {
+        byte[] number = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(number, (uint)payload.Length);
+        file.Write(number);
+        byte[] type = Encoding.ASCII.GetBytes(name);
+        file.Write(type);
+        file.Write(payload);
+        uint crc = 0xffffffff;
+        foreach (byte value in type) crc = Update(crc, value);
+        foreach (byte value in payload) crc = Update(crc, value);
+        BinaryPrimitives.WriteUInt32BigEndian(number, ~crc);
+        file.Write(number);
+    }
+    private static uint Update(uint crc, byte value)
+    {
+        crc ^= value;
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ ((crc & 1) == 0 ? 0u : 0xedb88320u);
+        return crc;
+    }
+}
+'@
+    [ImageOptimizerUiFixture]::Create($fixture)
+    $originalLength = (Get-Item -LiteralPath $fixture).Length
+
+    Test-Ui 'Images page and empty state' {
+        Invoke-Ui @('invoke', 'FilesNavigation')
+        Invoke-Ui @('invoke', 'ClearCompleted')
+        Invoke-Ui @('wait-for', 'OpenFiles', '-t', '3000')
+        if ((Get-ResultCount) -ne 0) { throw 'Expected no session results.' }
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        foreach ($label in @('Drop PNG, JPEG or WebP')) {
+            if (-not $tree.Contains($label)) { throw "Missing empty-state content: $label" }
+        }
+        foreach ($label in @('Optimize images', 'Smaller files. The same image.', 'Your session results will appear here.', 'Results are kept only for this session', 'Replaces the same file only')) {
+            if ($tree.Contains($label)) { throw "Unexpected content on Images: $label" }
+        }
+        Save-Screenshot '01-images.png'
+    }
+    Test-Ui 'About tab contains application and safety details' {
+        Invoke-Ui @('invoke', 'AboutNavigation')
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        foreach ($label in @('About', 'Image optimizer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Replaces the same file only when verified lossless and strictly smaller')) {
+            if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
+        }
+        Save-Screenshot '03-about.png'
+    }
+    Test-Ui 'Settings in the same window and default metadata preservation' {
+        Invoke-Ui @('invoke', 'SettingsItem')
+        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-on')
+        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
+        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+        if ($tree.Contains('Appearance follows Windows light')) { throw 'Appearance information is still on Settings.' }
+        Invoke-Ui @('invoke', 'FilesNavigation')
+        Invoke-Ui @('invoke', 'SettingsItem')
+        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-off')
+        Save-Screenshot '02-settings.png'
+    }
+    Test-Ui 'Picker submits immediately and reports sizes' {
+        Invoke-Ui @('invoke', 'FilesNavigation')
+        Invoke-Ui @('invoke', 'OpenFiles')
+        $picker = $null
+        $deadline = [DateTime]::UtcNow.AddSeconds(5)
+        do {
+            $picker = @(Invoke-Checked @('ui', 'list-windows', '--json') | ConvertFrom-Json) |
+                Where-Object { [string]$_.ownerHwnd -eq $script:hwnd -and $_.className -eq '#32770' } |
+                Select-Object -First 1
+            if (-not $picker) { Start-Sleep -Milliseconds 100 }
+        } until ($picker -or [DateTime]::UtcNow -gt $deadline)
+        if (-not $picker) { throw 'No owned Open picker.' }
+        Invoke-Ui @('set-value', '1148', $fixture, '--type', 'Edit') -Window $picker.hwnd
+        Invoke-Ui @('invoke', '1', '--type', 'Button') -Window $picker.hwnd
+        Invoke-Ui @('wait-for', 'ui-fixture.png', '--type', 'Text', '-t', '30000')
+        Invoke-Ui @('wait-for', 'Activity', '--value', 'Ready.', '--contains', '-t', '30000')
+        if ((Get-ResultCount) -ne 1) { throw 'Expected exactly one completed result.' }
+        $tree = Invoke-Ui @('inspect', 'FileResults', '--depth', '8', '--json') | Out-String
+        foreach ($label in @('Original size', 'Resulting size', 'Saved', 'bytes')) {
+            if (-not $tree.Contains($label)) { throw "Missing result data: $label" }
+        }
+        if (-not $tree.Contains('Optimized') -or (Get-Item -LiteralPath $fixture).Length -ge $originalLength) {
+            throw 'The verified PNG was not optimized to a smaller file.'
+        }
+        Save-Screenshot '04-result.png'
+    }
+    Test-Ui 'Open With routes to one window and suppresses duplicate entries' {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ImageOptimizerShellActivation
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShellExecuteInfo
+    {
+        public int Size;
+        public uint Mask;
+        public IntPtr Window;
+        public string Verb, File, Parameters, Directory;
+        public int Show;
+        public IntPtr Instance, IdList;
+        public string Class;
+        public IntPtr ClassKey;
+        public uint HotKey;
+        public IntPtr Icon, Process;
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShellExecuteExW(ref ShellExecuteInfo info);
+    public static void Activate(string progId, string path)
+    {
+        ShellExecuteInfo info = new ShellExecuteInfo
+        {
+            Size = Marshal.SizeOf(typeof(ShellExecuteInfo)), Mask = 0x00000001,
+            File = path, Class = progId, Verb = "open", Show = 1
+        };
+        if (!ShellExecuteExW(ref info)) { throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }
+    }
+}
+'@
+        $progId = Get-ChildItem Registry::HKEY_CLASSES_ROOT | Where-Object { $_.PSChildName -like 'AppX*' } |
+            Where-Object {
+                (Get-ItemProperty -LiteralPath (Join-Path $_.PSPath 'Application') -ErrorAction SilentlyContinue).AppUserModelID -eq $Aumid
+            } | Select-Object -First 1 -ExpandProperty PSChildName
+        if (-not $progId) { throw 'No registered Open With application handler.' }
+        [ImageOptimizerShellActivation]::Activate($progId, $fixture)
+        Invoke-Ui @('wait-for', 'Activity', '--value', 'Ready.', '--contains', '-t', '30000')
+        if ((Get-ResultCount) -ne 1) { throw 'Open With duplicated an existing submission.' }
+        Invoke-Ui @('invoke', 'ClearCompleted')
+        [ImageOptimizerShellActivation]::Activate($progId, $fixture)
+        Invoke-Ui @('wait-for', 'ui-fixture.png', '--type', 'Text', '-t', '30000')
+        Invoke-Ui @('wait-for', 'Activity', '--value', 'Ready.', '--contains', '-t', '30000')
+        if ((Get-ResultCount) -ne 1) { throw 'Open With did not submit the cleared file.' }
+        $windows = @(Invoke-Checked @('ui', 'list-windows', '-a', 'ImageOptimizer', '--json') | ConvertFrom-Json)
+        if (@($windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' }).Count -ne 1) {
+            throw 'More than one application window.'
+        }
+    }
+    Test-Ui 'Completed entries clear without deleting the original' {
+        Invoke-Ui @('invoke', 'ClearCompleted')
+        if ((Get-ResultCount) -ne 0) { throw 'Completed entry was not cleared.' }
+        if (-not (Test-Path -LiteralPath $fixture)) { throw 'Clearing results deleted the file.' }
+    }
+    Test-Ui 'Interactive application controls have accessible names' {
+        $tree = Invoke-Ui @('inspect', '--interactive', '--json') -Window $script:hwnd | ConvertFrom-Json
+        function Get-Controls($nodes) {
+            foreach ($node in $nodes) {
+                $node
+                Get-Controls $node.children
+            }
+        }
+        $controls = @(Get-Controls @($tree.windows | ForEach-Object { $_.elements }) |
+            Where-Object { $_.type -match 'Button|TabItem|ToggleSwitch' -and -not $_.isOffscreen })
+        if (-not $controls.Count) { throw 'No real controls audited.' }
+        if (@($controls | Where-Object { -not $_.name }).Count) { throw 'An interactive control has no accessible name.' }
+    }
+} catch {
+    $results.Add(@{ name = 'UI test setup'; status = 'FAIL'; detail = "$_" })
+} finally {
+    try { Invoke-Checked @('ui', 'yield') | Out-Null }
+    finally { $env:WINAPP_UI_WORKFLOW_ID = $previousWorkflow }
+}
+
+$failed = @($results | Where-Object { $_.status -eq 'FAIL' }).Count
+$report = [ordered]@{
+    target = 'local'; appPid = $AppPid; aumid = $Aumid
+    passed = $results.Count - $failed; failed = $failed
+    results = @($results.ToArray()); screenshots = @($screenshots.ToArray())
+}
+$report | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $ArtifactDirectory 'ui-results.json')
+$report | ConvertTo-Json -Depth 6
+if ($failed) { exit 1 }

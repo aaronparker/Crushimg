@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="UnsafeOriginal" xml:space="preserve"><value>The original is linked, read-only, encrypted or a reparse point; atomic optimization is unavailable.</value></data>
+  <data name="NotSmaller" xml:space="preserve"><value>The verified candidate is not smaller than the original.</value></data>
+  <data name="ChangedExternally" xml:space="preserve"><value>The original changed externally before the atomic commit.</value></data>
+</root>

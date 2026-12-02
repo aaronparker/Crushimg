@@ -1,0 +1,392 @@
+using System.Buffers.Binary;
+using System.ComponentModel;
+using System.Resources;
+using System.Security.Cryptography;
+using ImageMagick;
+using ImageMagick.Formats;
+
+namespace ImageOptimizer.Core;
+
+/// <summary>
+/// Optimizes images only when exact preservation and atomic publication can be verified.
+/// </summary>
+public sealed class ImageOptimizationService : IImageOptimizationService
+{
+    private const int MaxInputBytes = 32 * 1024 * 1024;
+    private const long MaxPixels = 16_000_000;
+    private static readonly ResourceManager Messages = new("ImageOptimizer.Core.Messages", typeof(ImageOptimizationService).Assembly);
+    private readonly Action? snapshotCaptured;
+
+    public ImageOptimizationService()
+    {
+    }
+
+    internal ImageOptimizationService(Action snapshotCaptured)
+    {
+        this.snapshotCaptured = snapshotCaptured;
+    }
+
+    public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+    {
+        return Task.Run(() => Optimize(path, metadataPolicy, cancellationToken), CancellationToken.None);
+    }
+
+    private OptimizationResult Optimize(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+    {
+        long length = 0;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            path = Path.GetFullPath(path);
+            if (metadataPolicy is not MetadataPolicy.Preserve and not MetadataPolicy.RemoveNonessential)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Policy");
+            }
+
+            string extension = Path.GetExtension(path).ToUpperInvariant();
+            if (extension is not (".PNG" or ".JPG" or ".JPEG" or ".WEBP"))
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Extension");
+            }
+
+            FileAttributes attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.ReadOnly | FileAttributes.Encrypted)) != 0)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "FileType");
+            }
+
+            using FileStream source = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            length = source.Length;
+            TransactionalFileCommit.FileIdentity identity = TransactionalFileCommit.ReadIdentity(source.SafeFileHandle);
+            if (identity.NumberOfLinks != 1 || (identity.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Links");
+            }
+
+            if (length <= 0 || length > MaxInputBytes)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Limit");
+            }
+
+            byte[] data = new byte[checked((int)length)];
+            source.ReadExactly(data);
+            snapshotCaptured?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            bool webp = extension == ".WEBP";
+            bool png = extension == ".PNG";
+            ImageFormat imageFormat = webp ? ImageFormat.WebP : png ? ImageFormat.Png : ImageFormat.Jpeg;
+            uint width;
+            uint height;
+            if (webp)
+            {
+                if (data.Length < 12 || !data.AsSpan(0, 4).SequenceEqual("RIFF"u8) ||
+                    !data.AsSpan(8, 4).SequenceEqual("WEBP"u8) ||
+                    BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) != data.Length - 8)
+                {
+                    return Result(OptimizationStatus.Failed, length, "Invalid");
+                }
+
+                if (IsAnimatedWebP(data))
+                {
+                    return Result(OptimizationStatus.Unsupported, length, "Animated");
+                }
+
+                if (!CandidateVerifier.TryGetDimensions(data, imageFormat, out width, out height))
+                {
+                    return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+                }
+            }
+            else if (!TryDimensions(data, png, out width, out height, out bool animated))
+            {
+                return Result(OptimizationStatus.Failed, length, "Invalid");
+            }
+            else if (animated)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Animated");
+            }
+
+            if (width == 0 || height == 0 || (long)width * height > MaxPixels)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Limit");
+            }
+
+            if (!CandidateVerifier.TryGetDimensions(data, imageFormat, out uint checkedWidth, out uint checkedHeight) ||
+                checkedWidth != width || checkedHeight != height)
+            {
+                return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+            }
+
+            byte[] encodingInput = data;
+            if (metadataPolicy == MetadataPolicy.RemoveNonessential)
+            {
+                encodingInput = MetadataRemoval.Remove(data, imageFormat, out int removed);
+                if (removed == 0)
+                {
+                    return Result(OptimizationStatus.Unverifiable, length, "RemovalUnavailable");
+                }
+            }
+
+            MagickFormat format = webp ? MagickFormat.WebP : png ? MagickFormat.Png : MagickFormat.Jpeg;
+            byte[] candidate;
+            using (MagickImage image = new(data, format))
+            {
+                if (image.Width != width || image.Height != height)
+                {
+                    return Result(OptimizationStatus.Unverifiable, length, "Dimensions");
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (webp)
+                {
+                    image.Quality = 100;
+                    candidate = image.ToByteArray(new WebPWriteDefines { Lossless = true, Exact = true, Method = 6 });
+                }
+                else
+                {
+                    using MemoryStream output = new();
+                    output.Write(encodingInput);
+                    output.Position = 0;
+                    ImageMagick.ImageOptimizer optimizer = new();
+                    optimizer.LosslessCompress(output);
+                    candidate = output.ToArray();
+                    if (png)
+                    {
+                        byte[]? restored = PngCandidate.RestoreOriginalChunks(encodingInput, candidate);
+                        if (restored is null)
+                        {
+                            if (metadataPolicy == MetadataPolicy.Preserve)
+                            {
+                                return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+                            }
+
+                            restored = encodingInput;
+                        }
+
+                        candidate = restored;
+                    }
+
+                    if (metadataPolicy == MetadataPolicy.RemoveNonessential && candidate.Length >= encodingInput.Length)
+                    {
+                        candidate = encodingInput;
+                    }
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (candidate.Length >= length)
+            {
+                return Result(OptimizationStatus.NotSmaller, length, "NotSmaller");
+            }
+
+            CandidateVerificationResult verification = CandidateVerifier.Verify(data, candidate, imageFormat, metadataPolicy, cancellationToken);
+            if (!verification.Accepted && metadataPolicy == MetadataPolicy.RemoveNonessential &&
+                !candidate.AsSpan().SequenceEqual(encodingInput))
+            {
+                candidate = encodingInput;
+                verification = CandidateVerifier.Verify(data, candidate, imageFormat, metadataPolicy, cancellationToken);
+            }
+
+            if (!verification.Accepted)
+            {
+                return new OptimizationResult(OptimizationStatus.Unverifiable, length, length, verification.Detail);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            source.Dispose();
+            return Publish(path, data, candidate, identity, metadataPolicy, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return Result(OptimizationStatus.Cancelled, length, "Cancelled");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+                                   NotSupportedException or MagickException or OverflowException or Win32Exception)
+        {
+            return new OptimizationResult(OptimizationStatus.Failed, length, length,
+                string.Format(Messages.GetString("Error")!, ex.Message));
+        }
+    }
+
+    private static OptimizationResult Publish(string path, byte[] original, byte[] candidate,
+        TransactionalFileCommit.FileIdentity identity, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+    {
+        long length = original.Length;
+        PrivateCandidateFile? temporary = null;
+        OptimizationResult result = Result(OptimizationStatus.Failed, length, "Publication");
+        try
+        {
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            temporary = PrivateCandidateFile.Create(directory, candidate);
+            cancellationToken.ThrowIfCancellationRequested();
+            TransactionalFileCommit.Commit(path, SHA256.HashData(original), temporary.Path, cancellationToken, identity);
+            string message = metadataPolicy == MetadataPolicy.RemoveNonessential ? "OptimizedRemoval" : "Optimized";
+            result = new OptimizationResult(OptimizationStatus.Optimized, length, candidate.Length, Messages.GetString(message)!);
+        }
+        catch (TransactionalFileCommit.InputChangedException)
+        {
+            result = Result(OptimizationStatus.ChangedExternally, length, "Changed");
+        }
+        catch (Win32Exception ex)
+        {
+            result = new OptimizationResult(OptimizationStatus.Unverifiable, length, length,
+                string.Format(Messages.GetString("TransactionUnavailable")!, ex.Message));
+        }
+        catch (OperationCanceledException)
+        {
+            result = Result(OptimizationStatus.Cancelled, length, "Cancelled");
+        }
+        catch (Exception ex)
+        {
+            result = new OptimizationResult(OptimizationStatus.Failed, length, length,
+                string.Format(Messages.GetString("Error")!, ex.Message));
+        }
+        finally
+        {
+            try
+            {
+                temporary?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or Win32Exception or UnauthorizedAccessException)
+            {
+                result = result with { Detail = result.Detail + " " + string.Format(Messages.GetString("Cleanup")!, ex.Message) };
+            }
+        }
+
+        return result;
+    }
+
+    private static bool IsAnimatedWebP(ReadOnlySpan<byte> data)
+    {
+        int offset = 12;
+        while (offset <= data.Length - 8)
+        {
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 4, 4));
+            if (size > data.Length - offset - 8 || size + (size & 1) > data.Length - offset - 8)
+            {
+                break;
+            }
+
+            ReadOnlySpan<byte> type = data.Slice(offset, 4);
+            if (type.SequenceEqual("ANIM"u8) || type.SequenceEqual("ANMF"u8) ||
+                (type.SequenceEqual("VP8X"u8) && size >= 1 && (data[offset + 8] & 2) != 0))
+            {
+                return true;
+            }
+
+            offset += checked(8 + (int)size + (int)(size & 1));
+        }
+
+        return false;
+    }
+
+    private static OptimizationResult Result(OptimizationStatus status, long length, string message)
+    {
+        return new OptimizationResult(status, length, length, Messages.GetString(message)!);
+    }
+
+    private static bool TryDimensions(ReadOnlySpan<byte> data, bool png, out uint width, out uint height, out bool animated)
+    {
+        width = 0;
+        height = 0;
+        animated = false;
+        if (png)
+        {
+            if (data.Length < 33 || !data[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
+                BinaryPrimitives.ReadUInt32BigEndian(data.Slice(8, 4)) != 13 ||
+                !data.Slice(12, 4).SequenceEqual("IHDR"u8))
+            {
+                return false;
+            }
+
+            width = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(16, 4));
+            height = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(20, 4));
+            int offset = 8;
+            while (offset <= data.Length - 12)
+            {
+                uint size = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
+                if (size > data.Length - offset - 12)
+                {
+                    return false;
+                }
+
+                ReadOnlySpan<byte> type = data.Slice(offset + 4, 4);
+                if (type.SequenceEqual("acTL"u8) || type.SequenceEqual("fcTL"u8) || type.SequenceEqual("fdAT"u8))
+                {
+                    animated = true;
+                }
+
+                offset += checked((int)size + 12);
+                if (type.SequenceEqual("IEND"u8))
+                {
+                    return offset == data.Length;
+                }
+            }
+
+            return false;
+        }
+
+        if (data.Length < 4 || data[0] != 0xff || data[1] != 0xd8)
+        {
+            return false;
+        }
+
+        int position = 2;
+        while (position < data.Length)
+        {
+            if (data[position++] != 0xff)
+            {
+                return false;
+            }
+
+            while (position < data.Length && data[position] == 0xff)
+            {
+                position++;
+            }
+
+            if (position >= data.Length)
+            {
+                return false;
+            }
+
+            byte marker = data[position++];
+            if (marker == 0xda)
+            {
+                return width != 0 && height != 0;
+            }
+
+            if (marker == 0xd9 || marker == 0 || position + 2 > data.Length)
+            {
+                return false;
+            }
+
+            int size = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(position, 2));
+            if (size < 2 || size > data.Length - position)
+            {
+                return false;
+            }
+
+            if (marker == 0xe2 && size >= 6 && data.Slice(position + 2, 4).SequenceEqual("MPF\0"u8))
+            {
+                animated = true;
+            }
+
+            if (marker is 0xc0 or 0xc1 or 0xc2 or 0xc3 or 0xc5 or 0xc6 or 0xc7 or 0xc9 or 0xca or 0xcb or 0xcd or 0xce or 0xcf)
+            {
+                if (size < 8)
+                {
+                    return false;
+                }
+
+                height = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(position + 3, 2));
+                width = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(position + 5, 2));
+            }
+
+            position += size;
+        }
+
+        return false;
+    }
+}

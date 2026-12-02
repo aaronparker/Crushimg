@@ -1,0 +1,408 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Text;
+using ImageMagick;
+using ImageMagick.Formats;
+using ImageOptimizer.Core;
+using Microsoft.Win32.SafeHandles;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace ImageOptimizer.Core.Tests;
+
+[TestClass]
+public sealed class ImageOptimizationServiceTests
+{
+    private string directory = null!;
+    private readonly ImageOptimizationService service = new();
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        directory = Path.Combine(Directory.GetCurrentDirectory(), "core-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        Directory.Delete(directory, true);
+    }
+
+    [TestMethod]
+    [DataRow("png", MagickFormat.Png)]
+    [DataRow("jpg", MagickFormat.Jpeg)]
+    public async Task ValidImagesPreservePixelsAndMetadata(string extension, MagickFormat format)
+    {
+        string path = Path.Combine(directory, "image." + extension);
+        using (MagickImage image = new(MagickColors.Red, 120, 120))
+        {
+            image.SetAttribute("comment", "metadata that must be preserved");
+            image.Write(path, format);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.IsTrue(result.Status is OptimizationStatus.Unverifiable or OptimizationStatus.NotSmaller or OptimizationStatus.Optimized, result.Detail);
+        Assert.AreEqual(before.Length, result.OriginalBytes);
+        byte[] after = File.ReadAllBytes(path);
+        Assert.AreEqual(after.Length, result.ResultBytes);
+        if (result.Status == OptimizationStatus.Optimized)
+        {
+            Assert.IsTrue(CandidateVerifier.Verify(before, after, format == MagickFormat.Png ? ImageFormat.Png : ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
+        }
+        else
+        {
+            CollectionAssert.AreEqual(before, after);
+        }
+        Assert.HasCount(1, Directory.GetFiles(directory));
+    }
+
+    [TestMethod]
+    public async Task SmallerVerifiedPngIsCommittedAtomically()
+    {
+        string path = Path.Combine(directory, "uncompressed.png");
+        using MemoryStream png = new();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, 64);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 64);
+        header[8] = 8;
+        header[9] = 2;
+        WriteChunk(png, "IHDR", header);
+        using MemoryStream compressed = new();
+        using (ZLibStream compressor = new(compressed, CompressionLevel.NoCompression, leaveOpen: true))
+        {
+            byte[] raw = new byte[64 * (1 + 64 * 3)];
+            for (int y = 0; y < 64; y++)
+            {
+                for (int x = 0; x < 64; x++)
+                {
+                    int offset = y * (1 + 64 * 3) + 1 + x * 3;
+                    raw[offset] = (byte)(x * 4);
+                    raw[offset + 1] = (byte)(y * 4);
+                    raw[offset + 2] = (byte)((x * 3 + y * 5) & 255);
+                }
+            }
+
+            compressor.Write(raw);
+        }
+
+        WriteChunk(png, "IDAT", compressed.ToArray());
+        WriteChunk(png, "IEND", []);
+        byte[] before = png.ToArray();
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsTrue(result.ResultBytes < result.OriginalBytes);
+        byte[] after = File.ReadAllBytes(path);
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Png, MetadataPolicy.Preserve).Accepted);
+        Assert.HasCount(1, Directory.GetFiles(directory));
+    }
+
+    [TestMethod]
+    public async Task ReoptimizedCandidateIsReportedNotSmaller()
+    {
+        string path = Path.Combine(directory, "compact.png");
+        using MagickImage image = new(MagickColors.Red, 1, 1);
+        using MemoryStream stream = new();
+        image.Write(stream, MagickFormat.Png);
+        stream.Position = 0;
+        new ImageMagick.ImageOptimizer().LosslessCompress(stream);
+        File.WriteAllBytes(path, stream.ToArray());
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.NotSmaller, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task SmallerVerifiedJpegIsCommittedAtomically()
+    {
+        string path = Path.Combine(directory, "unoptimized.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] after = File.ReadAllBytes(path);
+        Assert.IsTrue(after.Length < before.Length);
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
+        Assert.HasCount(1, Directory.GetFiles(directory));
+    }
+
+    [TestMethod]
+    public async Task TransparentWebPIsVerifiedBeforePublication()
+    {
+        string path = Path.Combine(directory, "transparent.webp");
+        using (MagickImage image = new(MagickColors.Transparent, 4, 4))
+        {
+            image.Write(path, MagickFormat.WebP);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential, CancellationToken.None);
+        Assert.IsTrue(result.Status is OptimizationStatus.Unverifiable or OptimizationStatus.NotSmaller or OptimizationStatus.Optimized, result.Detail);
+        byte[] after = File.ReadAllBytes(path);
+        if (result.Status == OptimizationStatus.Optimized)
+        {
+            Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.WebP, MetadataPolicy.RemoveNonessential).Accepted);
+        }
+        else
+        {
+            CollectionAssert.AreEqual(before, after);
+        }
+    }
+
+    [TestMethod]
+    public async Task AnimatedPngIsSkipped()
+    {
+        string path = Path.Combine(directory, "animated.png");
+        byte[] png;
+        using (MagickImage image = new(MagickColors.Red, 4, 4))
+        {
+            png = image.ToByteArray(MagickFormat.Png);
+        }
+
+        using MemoryStream output = new();
+        output.Write(png.AsSpan(0, 33));
+        WriteChunk(output, "acTL", [0, 0, 0, 2, 0, 0, 0, 0]);
+        byte[] frame = new byte[26];
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(4), 4);
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(8), 4);
+        frame[21] = 1;
+        frame[23] = 10;
+        WriteChunk(output, "fcTL", frame);
+        int position = 33;
+        byte[]? compressed = null;
+        while (position < png.Length)
+        {
+            int size = (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(position));
+            string type = Encoding.ASCII.GetString(png, position + 4, 4);
+            if (type == "IDAT")
+            {
+                compressed = png.AsSpan(position + 8, size).ToArray();
+            }
+
+            if (type == "IEND")
+            {
+                break;
+            }
+
+            output.Write(png.AsSpan(position, size + 12));
+            position += size + 12;
+        }
+
+        Assert.IsNotNull(compressed);
+        BinaryPrimitives.WriteUInt32BigEndian(frame, 1);
+        WriteChunk(output, "fcTL", frame);
+        byte[] secondFrame = new byte[compressed.Length + 4];
+        BinaryPrimitives.WriteUInt32BigEndian(secondFrame, 2);
+        compressed.CopyTo(secondFrame, 4);
+        WriteChunk(output, "fdAT", secondFrame);
+        WriteChunk(output, "IEND", []);
+        File.WriteAllBytes(path, output.ToArray());
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task AnimatedWebPIsSkipped()
+    {
+        string path = Path.Combine(directory, "animated.webp");
+        byte[] file =
+        [
+            0x52, 0x49, 0x46, 0x46, 0x1c, 0, 0, 0, 0x57, 0x45, 0x42, 0x50,
+            0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0x41, 0x4e, 0x49, 0x4d, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0
+        ];
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), (uint)file.Length - 8);
+        File.WriteAllBytes(path, file);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status, result.Detail);
+        CollectionAssert.AreEqual(file, File.ReadAllBytes(path));
+    }
+
+    private static void WriteChunk(Stream stream, string name, byte[] payload)
+    {
+        byte[] type = Encoding.ASCII.GetBytes(name);
+        byte[] length = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(length, (uint)payload.Length);
+        stream.Write(length);
+        stream.Write(type);
+        stream.Write(payload);
+        uint crc = 0xffffffff;
+        foreach (byte value in type.Concat(payload))
+        {
+            crc ^= value;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                crc = (crc >> 1) ^ ((crc & 1) == 1 ? 0xedb88320u : 0u);
+            }
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(length, ~crc);
+        stream.Write(length);
+    }
+
+    [TestMethod]
+    public async Task InvalidInputAndMismatchedExtensionFailWithoutModification()
+    {
+        string path = Path.Combine(directory, "bad.png");
+        byte[] original = [0xff, 0xd8, 0xff, 0xd9];
+        File.WriteAllBytes(path, original);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Failed, result.Status);
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task AlreadyLockedInputIsNotModified()
+    {
+        string path = Path.Combine(directory, "locked.png");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        using FileStream locked = new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Failed, result.Status);
+        Assert.AreEqual(3L, locked.Length);
+    }
+
+    [TestMethod]
+    public async Task ExternalWriteAndRenameAreBlockedWhileSnapshotIsInUse()
+    {
+        string path = Path.Combine(directory, "locked-snapshot.png");
+        using (MagickImage image = new(MagickColors.Red, 8, 8))
+        {
+            image.Write(path, MagickFormat.Png);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        using ManualResetEventSlim captured = new();
+        using ManualResetEventSlim resume = new();
+        ImageOptimizationService paused = new(() =>
+        {
+            captured.Set();
+            if (!resume.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new IOException("Timed out waiting for the test.");
+            }
+        });
+        Task<OptimizationResult> operation = paused.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        try
+        {
+            Assert.IsTrue(captured.Wait(TimeSpan.FromSeconds(10)));
+            Assert.ThrowsExactly<IOException>(() => File.WriteAllBytes(path, [5]));
+            Assert.ThrowsExactly<IOException>(() => File.Move(path, path + ".moved"));
+        }
+        finally
+        {
+            resume.Set();
+            await operation;
+        }
+
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task FileWithAnotherHardLinkIsRejected()
+    {
+        string path = Path.Combine(directory, "original.png");
+        string link = Path.Combine(directory, "link.png");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        Assert.IsTrue(CreateHardLink(link, path, IntPtr.Zero));
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(link));
+    }
+
+    [TestMethod]
+    public void CandidateHandleDeniesExternalWritesAndDeletesAndCleansUp()
+    {
+        string path;
+        using (PrivateCandidateFile candidate = PrivateCandidateFile.Create(directory, [1, 2, 3]))
+        {
+            path = candidate.Path;
+            Assert.IsTrue(File.Exists(path));
+            Assert.ThrowsExactly<IOException>(() => File.WriteAllBytes(path, [9]));
+            Assert.ThrowsExactly<IOException>(() => File.Delete(path));
+            using FileStream reader = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Assert.AreEqual(1, reader.ReadByte());
+        }
+
+        Assert.IsFalse(File.Exists(path));
+    }
+
+    [TestMethod]
+    public async Task CancelledInputIsNotModified()
+    {
+        string path = Path.Combine(directory, "cancel.png");
+        byte[] original = [1, 2, 3];
+        File.WriteAllBytes(path, original);
+        using CancellationTokenSource cancellation = new();
+        cancellation.Cancel();
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, cancellation.Token);
+        Assert.AreEqual(OptimizationStatus.Cancelled, result.Status);
+        CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public void PosixReplacementCannotBypassOriginalNoDeleteSharing()
+    {
+        string target = Path.Combine(directory, "target");
+        string replacement = Path.Combine(directory, "replacement");
+        File.WriteAllText(target, "original");
+        File.WriteAllText(replacement, "candidate");
+        using FileStream original = new(target, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using SafeFileHandle candidate = CreateFile(replacement, 0x10000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        Assert.IsFalse(candidate.IsInvalid);
+        byte[] name = Encoding.Unicode.GetBytes(target);
+        int header = IntPtr.Size == 8 ? 20 : 12;
+        byte[] info = new byte[header + name.Length];
+        BitConverter.GetBytes(3).CopyTo(info, 0);
+        BitConverter.GetBytes(name.Length).CopyTo(info, IntPtr.Size == 8 ? 16 : 8);
+        name.CopyTo(info, header);
+        bool renamed = SetFileInformationByHandle(candidate, 22, info, (uint)info.Length);
+        int error = Marshal.GetLastWin32Error();
+        Assert.IsFalse(renamed, "The original lock must not be bypassed.");
+        Assert.AreEqual(32, error, $"Unexpected error: {error}");
+        Assert.AreEqual("original", File.ReadAllText(target));
+    }
+
+    [TestMethod]
+    public void DeleteSharingAllowsTargetToChangeDespiteSnapshotHandle()
+    {
+        string target = Path.Combine(directory, "target");
+        string replacement = Path.Combine(directory, "replacement");
+        File.WriteAllText(target, "original");
+        File.WriteAllText(replacement, "external");
+        using FileStream original = new(target, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        using SafeFileHandle candidate = CreateFile(replacement, 0x10000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        Assert.IsFalse(candidate.IsInvalid);
+        byte[] name = Encoding.Unicode.GetBytes(target);
+        int header = IntPtr.Size == 8 ? 20 : 12;
+        byte[] info = new byte[header + name.Length];
+        BitConverter.GetBytes(3).CopyTo(info, 0);
+        BitConverter.GetBytes(name.Length).CopyTo(info, IntPtr.Size == 8 ? 16 : 8);
+        name.CopyTo(info, header);
+        Assert.IsTrue(SetFileInformationByHandle(candidate, 22, info, (uint)info.Length),
+            $"POSIX replacement failed: {Marshal.GetLastWin32Error()}");
+        candidate.Dispose();
+        Assert.AreEqual("external", File.ReadAllText(target));
+        using StreamReader reader = new(original, leaveOpen: true);
+        Assert.AreEqual("original", reader.ReadToEnd());
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateFileW")]
+    private static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetFileInformationByHandle(SafeFileHandle file, int infoClass, byte[] info, uint size);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateHardLinkW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLink(string link, string target, IntPtr security);
+}
