@@ -127,10 +127,10 @@ public static class ImageOptimizerUiFixture
         Invoke-Ui @('wait-for', 'OpenFiles', '-t', '3000')
         if ((Get-ResultCount) -ne 0) { throw 'Expected no session results.' }
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-        foreach ($label in @('Optimize images', 'Drop PNG, JPEG or WebP')) {
+        foreach ($label in @('Drop PNG, JPEG or WebP')) {
             if (-not $tree.Contains($label)) { throw "Missing empty-state content: $label" }
         }
-        foreach ($label in @('Smaller files. The same image.', 'Your session results will appear here.', 'Results are kept only for this session', 'Replaces the same file only')) {
+        foreach ($label in @('Optimize images', 'Smaller files. The same image.', 'Your session results will appear here.', 'Results are kept only for this session', 'Replaces the same file only')) {
             if ($tree.Contains($label)) { throw "Unexpected content on Images: $label" }
         }
         Save-Screenshot '01-images.png'

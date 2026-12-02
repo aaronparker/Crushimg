@@ -10,7 +10,6 @@
   <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
   <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
-  <data name="FilesHeading.Text" xml:space="preserve"><value>Optimize images</value></data>
   <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG, JPEG or WebP files anywhere in this window, or open files to start immediately.</value></data>
   <data name="OpenFiles.Label" xml:space="preserve"><value>Open files</value></data>
   <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
