@@ -40,19 +40,10 @@ public sealed partial class MainWindow : Window
     {
         SystemBackdrop = null;
         Root.Background = null;
-        if (!accessibility.HighContrast)
+        if (!accessibility.HighContrast && MicaController.IsSupported())
         {
-            if (DesktopAcrylicController.IsSupported())
-            {
-                SystemBackdrop = new DesktopAcrylicBackdrop();
-                return;
-            }
-
-            if (MicaController.IsSupported())
-            {
-                SystemBackdrop = new MicaBackdrop();
-                return;
-            }
+            SystemBackdrop = new MicaBackdrop();
+            return;
         }
 
         Root.Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];

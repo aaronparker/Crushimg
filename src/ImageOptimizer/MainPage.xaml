@@ -10,6 +10,21 @@
                         SelectionChanged="OnNavigationChanged" IsSettingsVisible="True"
                         IsEnabled="{x:Bind ViewModel.IsAccepting, Mode=OneWay}"
                         AutomationProperties.AutomationId="Navigation" x:Uid="Navigation">
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="FilesNavigation" x:Uid="FilesNavigation" Icon="Pictures"
                                     AutomationProperties.AutomationId="FilesNavigation" />

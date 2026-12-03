@@ -27,7 +27,7 @@ Selective removal currently handles JPEG comments and PNG modification times/pla
 
 Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary.
 
-Appearance follows Windows light/dark/contrast settings. The window prefers desktop Acrylic (an intentional exception to the usual transient-only Acrylic guidance), falls back to Mica when unavailable, and uses the system background in high contrast or without supported materials.
+Appearance follows Windows light/dark/contrast settings. The window uses Mica with a transparent navigation content background when supported and the system background in high contrast or when Mica is unavailable.
 
 Caption buttons follow the current app theme, using dark glyphs in light mode and light glyphs in dark mode. To check a running app's rendered caption colors, run `.\scripts\Test-CaptionColors.ps1 -AppPid <ProcessId> -Theme Light -ArtifactDirectory .\artifacts\caption-light` (or use `-Theme Dark` for an app already in dark mode). The check captures each caption button; it does not change Windows settings.
 
