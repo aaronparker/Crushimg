@@ -1,6 +1,6 @@
-# Image Trimmer
+# Image Trim
 
-A single-window, .NET 10 / WinUI 3 utility for image optimization with Magick.NET. Optimization is strictly lossless by default; optional lossy presets trade image fidelity for potentially smaller files. Drop PNG, JPEG or WebP files, choose **Open files**, use File Explorer's **Open with > Image Trimmer**, or select one or more files and choose **Optimize with Image Trimmer** from the Windows 11 context menu. Processing starts immediately and never changes the default image viewer. After installing or updating the app, restart File Explorer or sign out and back in if the menu entry is missing.
+A single-window, .NET 10 / WinUI 3 utility for image optimization with Magick.NET. Optimization is strictly lossless by default; optional lossy presets trade image fidelity for potentially smaller files. Drop PNG, JPEG or WebP files, choose **Open files**, use File Explorer's **Open with > Image Trim**, or select one or more files and choose **Optimize with Image Trim** from the Windows 11 context menu. Processing starts immediately and never changes the default image viewer. After installing or updating the app, restart File Explorer or sign out and back in if the menu entry is missing.
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
 
@@ -39,7 +39,7 @@ Caption buttons follow the current app theme, using dark glyphs in light mode an
 
 Install the .NET 10 SDK, Visual Studio Build Tools with **Desktop development with C++** (including the Windows 11 SDK 10.0.26100.0 and MSVC tools for the target architectures), and [WinApp CLI](https://github.com/microsoft/WinAppCli) 0.8 or newer. The native tools build the Explorer context-menu extension; the app itself uses ordinary .NET JIT builds. Developer Mode is needed for development registration.
 
-Do not launch the loose `ImageOptimizer.exe` from a `bin` folder. Settings require MSIX package identity; for development, use `winapp run`, and for normal use install the MSIX bundle and launch **Image Trimmer** from Start or File Explorer's **Open with** menu.
+Do not launch the loose `ImageOptimizer.exe` from a `bin` folder. Settings require MSIX package identity; for development, use `winapp run`, and for normal use install the MSIX bundle and launch **Image Trim** from Start or File Explorer's **Open with** menu.
 
 ```powershell
 dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=x64

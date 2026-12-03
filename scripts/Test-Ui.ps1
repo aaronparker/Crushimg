@@ -62,7 +62,7 @@ try {
     $windows = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json)
     $main = $windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' } | Select-Object -First 1
     if (-not $main) { throw 'No real application window; UI tests cannot pass.' }
-    if ($main.title -ne 'Image Trimmer') { throw "Unexpected window title: $($main.title)" }
+    if ($main.title -ne 'Image Trim') { throw "Unexpected window title: $($main.title)" }
     $script:hwnd = [string]$main.hwnd
     $fixture = Join-Path $ArtifactDirectory 'ui-fixture.png'
     Add-Type -TypeDefinition @'
@@ -139,7 +139,7 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'About tab contains application and safety details' {
         Invoke-Ui @('invoke', 'AboutNavigation')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-        foreach ($label in @('About', 'Image Trimmer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified, strictly smaller images')) {
+        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         Save-Screenshot '03-about.png'
