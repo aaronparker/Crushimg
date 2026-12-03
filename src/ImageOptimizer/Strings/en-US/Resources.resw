@@ -40,12 +40,22 @@
   <data name="SavingsLabel.Text" xml:space="preserve"><value>Saved</value></data>
   <data name="SettingsHeading.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="OptimizationSection.Header" xml:space="preserve"><value>Optimization</value></data>
+  <data name="OptimizationSection.Description" xml:space="preserve"><value>Change the level of image compression</value></data>
   <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>
-  <data name="MetadataSection.Header" xml:space="preserve"><value>Metadata</value></data>
-  <data name="MetadataSection.AutomationProperties.Name" xml:space="preserve"><value>Metadata</value></data>
+  <data name="MetadataCard.Header" xml:space="preserve"><value>Remove nonessential metadata</value></data>
+  <data name="MetadataCard.Description" xml:space="preserve"><value>If metadata cannot be removed without impairing appearance, the original is left unchanged.</value></data>
+  <data name="MetadataCard.AutomationProperties.Name" xml:space="preserve"><value>Remove nonessential metadata</value></data>
   <data name="OutputSection.Header" xml:space="preserve"><value>Output</value></data>
   <data name="OutputSection.AutomationProperties.Name" xml:space="preserve"><value>Output</value></data>
-  <data name="PresetOptions.Header" xml:space="preserve"><value>Optimization level</value></data>
+  <data name="SaveAsNewToggle.OffContent" xml:space="preserve"><value>Save optimized images as new files</value></data>
+  <data name="SaveAsNewToggle.OnContent" xml:space="preserve"><value>Save optimized images as new files</value></data>
+  <data name="SaveAsNewToggle.AutomationProperties.Name" xml:space="preserve"><value>Save optimized images as new files</value></data>
+  <data name="FilenameTemplateCard.Header" xml:space="preserve"><value>Filename template</value></data>
+  <data name="FilenameTemplateCard.Description" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
+  <data name="FilenameTemplateCard.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
+  <data name="AboutSection.Header" xml:space="preserve"><value>Image Trim</value></data>
+  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.0</value></data>
+  <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Image Trim</value></data>
   <data name="PresetOptions.AutomationProperties.Name" xml:space="preserve"><value>Optimization level</value></data>
   <data name="PresetLossless.Content" xml:space="preserve"><value>Lossless (recommended)</value></data>
   <data name="PresetHighQuality.Content" xml:space="preserve"><value>High quality (lossy)</value></data>
@@ -60,20 +70,12 @@
   <data name="LossyConfirmButton" xml:space="preserve"><value>Replace originals</value></data>
   <data name="LossyConfirmationRequired" xml:space="preserve"><value>Confirm before enabling lossy replacement of originals.</value></data>
   <data name="InvalidPreset" xml:space="preserve"><value>The saved optimization level is invalid. Lossless optimization is active.</value></data>
-  <data name="MetadataToggle.Header" xml:space="preserve"><value>Remove nonessential metadata</value></data>
   <data name="MetadataToggle.OffContent" xml:space="preserve"><value>Preserve metadata (recommended)</value></data>
   <data name="MetadataToggle.OnContent" xml:space="preserve"><value>Remove only when proven safe</value></data>
   <data name="MetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Remove nonessential metadata</value></data>
-  <data name="MetadataHelp.Text" xml:space="preserve"><value>Color profiles, orientation and playback must be preserved. If metadata cannot be removed selectively without impairing appearance, the original is left unchanged.</value></data>
-  <data name="SaveAsNewToggle.Header" xml:space="preserve"><value>Save optimized images as new files</value></data>
-  <data name="SaveAsNewToggle.AutomationProperties.Name" xml:space="preserve"><value>Save optimized images as new files</value></data>
-  <data name="FilenameTemplateBox.Header" xml:space="preserve"><value>Filename template</value></data>
+  <data name="MetadataHelp.Text" xml:space="preserve"><value>If metadata cannot be removed without impairing appearance, the original is left unchanged.</value></data>
   <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
-  <data name="FilenameTemplateHelp.Text" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
-  <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
-  <data name="AboutName.Text" xml:space="preserve"><value>Image Trim</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>
-  <data name="AboutVersion.Text" xml:space="preserve"><value>Version 1.0.0</value></data>
   <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>
