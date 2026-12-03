@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - id: tag
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="$(git tag --sort=-creatordate | head -n 1)"
+          fi
+          if [ -z "$tag" ]; then echo "No tags found" >&2; exit 1; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: resolve-tag
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    env:
+      PLATFORM: ${{ matrix.arch == 'x64' && 'x64' || 'ARM64' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-tag.outputs.tag }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install ARM64 C++ build tools
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $vs = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $path = & "$vs\vswhere.exe" -latest -products '*' -property installationPath
+          Start-Process "$vs\vs_installer.exe" -Wait -ArgumentList @(
+            'modify', '--installPath', "`"$path`"", '--quiet', '--norestart', '--noUpdateInstaller',
+            '--add', 'Microsoft.VisualStudio.Component.VC.Tools.ARM64'
+          )
+
+      - name: Install WinApp CLI
+        run: npm install -g @microsoft/winappcli
+
+      - name: Build MSIX
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          winapp package src/ImageOptimizer/ImageOptimizer.csproj --configuration Release --arch ${{ matrix.arch }} --no-sign --output "out/ImageTrim-${{ matrix.arch }}.msix"
+          if ($LASTEXITCODE -ne 0) { throw "MSIX build failed" }
+
+      - name: Publish unpackaged build
+        shell: pwsh
+        run: |
+          dotnet publish src/ImageOptimizer/ImageOptimizer.csproj --configuration Release `
+            --runtime win-${{ matrix.arch }} "-p:Platform=$env:PLATFORM" -p:WindowsPackageType=None `
+            --output "publish/${{ matrix.arch }}" --nologo
+          if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
+          Compress-Archive -Path "publish/${{ matrix.arch }}/*" -DestinationPath "out/ImageTrim-${{ matrix.arch }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImageTrim-${{ matrix.arch }}-msix
+          path: out/*.msix
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImageTrim-${{ matrix.arch }}-zip
+          path: out/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [resolve-tag, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.resolve-tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            prerelease=""
+            case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+            gh release create "$TAG" dist/* --title "$TAG" --generate-notes --verify-tag $prerelease
+          fi
