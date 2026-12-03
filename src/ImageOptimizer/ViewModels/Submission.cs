@@ -5,11 +5,13 @@ namespace ImageOptimizer.ViewModels;
 
 public sealed partial class Submission : ObservableObject
 {
-    public Submission(string path, MetadataPolicy metadataPolicy, Func<string, string> text, OutputOptions? outputOptions = null)
+    public Submission(string path, MetadataPolicy metadataPolicy, Func<string, string> text, OutputOptions? outputOptions = null,
+        OptimizationPreset preset = OptimizationPreset.Lossless)
     {
         Path = path;
         MetadataPolicy = metadataPolicy;
         OutputOptions = outputOptions ?? OutputOptions.Default;
+        Preset = preset;
         Status = text("Queued");
     }
 
@@ -23,6 +25,7 @@ public sealed partial class Submission : ObservableObject
     };
     public MetadataPolicy MetadataPolicy { get; }
     public OutputOptions OutputOptions { get; }
+    public OptimizationPreset Preset { get; }
     public string ResultPath => OutputPath ?? Path;
     public RecycleEvidence? RecycleEvidence { get; set; }
     public bool OriginalRecycled { get; set; }

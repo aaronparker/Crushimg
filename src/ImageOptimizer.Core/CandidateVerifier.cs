@@ -25,7 +25,8 @@ internal static class CandidateVerifier
         return Verify(original, candidate, format, policy, CancellationToken.None);
     }
 
-    internal static CandidateVerificationResult Verify(byte[] original, byte[] candidate, ImageFormat format, MetadataPolicy policy, CancellationToken cancellationToken)
+    internal static CandidateVerificationResult Verify(byte[] original, byte[] candidate, ImageFormat format, MetadataPolicy policy, CancellationToken cancellationToken,
+        OptimizationPreset preset = OptimizationPreset.Lossless)
     {
         try
         {
@@ -40,12 +41,21 @@ internal static class CandidateVerifier
 
             if (before.Width != after.Width || before.Height != after.Height ||
                 before.Width == 0 || before.Height == 0 || (long)before.Width * before.Height > MaxPixels ||
-                (format == ImageFormat.WebP && !after.LosslessWebP))
+                (preset == OptimizationPreset.Lossless && format == ImageFormat.WebP && !after.LosslessWebP))
             {
                 return Rejected("VerifyStructure");
             }
 
-            if (!MetadataMatches(before.Metadata, after.Metadata, policy, out int removed))
+            if (preset != OptimizationPreset.Lossless &&
+                ((format == ImageFormat.Png && (!PngCandidate.SupportsLossyEncoding(original) ||
+                    (before.HasPngBackground && !SameImageStructure(before.Metadata, after.Metadata)))) ||
+                 (format == ImageFormat.Jpeg && (before.JpegPrecision != after.JpegPrecision ||
+                    !before.JpegComponents.AsSpan().SequenceEqual(after.JpegComponents)))))
+            {
+                return Rejected("VerifyStructure");
+            }
+
+            if (!MetadataMatches(before.Metadata, after.Metadata, policy, preset != OptimizationPreset.Lossless, out int removed))
             {
                 return Rejected("VerifyMetadata");
             }
@@ -68,9 +78,10 @@ internal static class CandidateVerifier
             cancellationToken.ThrowIfCancellationRequested();
             if (originalImage.Width != before.Width || originalImage.Height != before.Height ||
                 candidateImage.Width != after.Width || candidateImage.Height != after.Height ||
-                originalImage.Depth != candidateImage.Depth || originalImage.ColorSpace != candidateImage.ColorSpace ||
+                (preset == OptimizationPreset.Lossless && originalImage.Depth != candidateImage.Depth) ||
+                originalImage.ColorSpace != candidateImage.ColorSpace ||
                 originalImage.HasAlpha != candidateImage.HasAlpha || originalImage.Orientation != candidateImage.Orientation ||
-                originalImage.ChannelCount != candidateImage.ChannelCount ||
+                (preset == OptimizationPreset.Lossless && originalImage.ChannelCount != candidateImage.ChannelCount) ||
                 originalImage.ColorSpace is not (ColorSpace.sRGB or ColorSpace.RGB or ColorSpace.Gray or ColorSpace.CMYK) ||
                 originalImage.ChannelCount > 5)
             {
@@ -85,13 +96,26 @@ internal static class CandidateVerifier
                 cancellationToken.ThrowIfCancellationRequested();
                 ushort[]? first = originalPixels.ToShortArray(0, y, before.Width, 1, mapping);
                 ushort[]? second = candidatePixels.ToShortArray(0, y, before.Width, 1, mapping);
-                if (first is null || second is null || !first.AsSpan().SequenceEqual(second))
+                if (first is null || second is null || first.Length != second.Length ||
+                    (preset == OptimizationPreset.Lossless && !first.AsSpan().SequenceEqual(second)))
                 {
                     return Rejected("VerifyPixels");
                 }
+
+                if (preset != OptimizationPreset.Lossless && originalImage.HasAlpha)
+                {
+                    int channels = mapping == PixelMapping.CMYKA ? 5 : 4;
+                    for (int index = channels - 1; index < first.Length; index += channels)
+                    {
+                        if (first[index] != second[index])
+                        {
+                            return Rejected("VerifyAlpha");
+                        }
+                    }
+                }
             }
 
-            return new CandidateVerificationResult(true, Messages.GetString("Verified")!);
+            return new CandidateVerificationResult(true, Messages.GetString(preset == OptimizationPreset.Lossless ? "Verified" : "VerifiedLossy")!);
         }
         catch (Exception ex) when (ex is MagickException or ArgumentException or OverflowException or IOException)
         {
@@ -101,9 +125,21 @@ internal static class CandidateVerifier
 
     private static CandidateVerificationResult Rejected(string message) => new(false, Messages.GetString(message)!);
 
-    private static bool MetadataMatches(List<MetadataEntry> original, List<MetadataEntry> candidate,
-        MetadataPolicy policy, out int removed)
+    private static bool SameImageStructure(List<MetadataEntry> first, List<MetadataEntry> second)
     {
+        byte[][] left = first.Where(entry => entry.ImageStructure).Select(entry => entry.Bytes).ToArray();
+        byte[][] right = second.Where(entry => entry.ImageStructure).Select(entry => entry.Bytes).ToArray();
+        return left.Length == right.Length && left.Zip(right).All(pair => pair.First.AsSpan().SequenceEqual(pair.Second));
+    }
+
+    private static bool MetadataMatches(List<MetadataEntry> original, List<MetadataEntry> candidate,
+        MetadataPolicy policy, bool lossy, out int removed)
+    {
+        if (lossy)
+        {
+            original = original.Where(entry => !entry.ImageStructure).ToList();
+            candidate = candidate.Where(entry => !entry.ImageStructure).ToList();
+        }
         int next = 0;
         removed = 0;
         foreach (MetadataEntry entry in original)
@@ -125,7 +161,7 @@ internal static class CandidateVerifier
         return next == candidate.Count;
     }
 
-    private sealed record MetadataEntry(byte[] Bytes, bool Removable);
+    private sealed record MetadataEntry(byte[] Bytes, bool Removable, bool ImageStructure = false);
 
     internal static bool TryGetDimensions(byte[] data, ImageFormat format, out uint width, out uint height)
     {
@@ -146,6 +182,9 @@ internal static class CandidateVerifier
         public uint Width { get; set; }
         public uint Height { get; set; }
         public bool LosslessWebP { get; set; }
+        public bool HasPngBackground { get; set; }
+        public byte JpegPrecision { get; set; }
+        public byte[] JpegComponents { get; set; } = [];
         public List<MetadataEntry> Metadata { get; } = [];
     }
 
@@ -228,7 +267,10 @@ internal static class CandidateVerifier
             else
             {
                 dataEnded |= seenData;
-                result.Metadata.Add(new MetadataEntry(chunk.ToArray(), MetadataRemoval.IsRemovablePngChunk(chunk)));
+                result.HasPngBackground |= type.SequenceEqual("bKGD"u8);
+                bool imageStructure = type.SequenceEqual("IHDR"u8) || type.SequenceEqual("PLTE"u8) ||
+                    type.SequenceEqual("tRNS"u8) || type.SequenceEqual("IEND"u8);
+                result.Metadata.Add(new MetadataEntry(chunk.ToArray(), MetadataRemoval.IsRemovablePngChunk(chunk), imageStructure));
             }
 
             offset += total;
@@ -432,8 +474,20 @@ internal static class CandidateVerifier
                 sawFrame = true;
                 result.Height = BinaryPrimitives.ReadUInt16BigEndian(segment.Slice(3, 2));
                 result.Width = BinaryPrimitives.ReadUInt16BigEndian(segment.Slice(5, 2));
+                int components = segment[7];
+                if (components == 0 || size != 8 + components * 3)
+                {
+                    return false;
+                }
+
+                result.JpegPrecision = segment[2];
+                result.JpegComponents = new byte[components];
+                for (int component = 0; component < components; component++)
+                {
+                    result.JpegComponents[component] = segment[8 + component * 3];
+                }
                 // Preserve sample precision and component identifiers/sampling.
-                result.Metadata.Add(new MetadataEntry(segment.ToArray(), false));
+                result.Metadata.Add(new MetadataEntry(segment.ToArray(), false, true));
             }
             else if (marker is not (0xc4 or 0xdb or 0xdd or 0xda))
             {

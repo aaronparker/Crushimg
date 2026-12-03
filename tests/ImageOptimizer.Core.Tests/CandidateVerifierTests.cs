@@ -31,6 +31,33 @@ public sealed class CandidateVerifierTests
     }
 
     [TestMethod]
+    public void LossyVerificationAllowsColorChangesButRejectsAlphaAndMetadataChanges()
+    {
+        byte[] original = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x80, 0x00], "Comment\0same");
+        byte[] color = Png16([0x22, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x80, 0x00], "Comment\0same");
+        byte[] alpha = Png16([0x22, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x70, 0x00], "Comment\0same");
+        byte[] metadata = Png16([0x22, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x80, 0x00], "Comment\0other");
+        CandidateVerificationResult Verify(byte[] candidate) => CandidateVerifier.Verify(
+            original, candidate, ImageFormat.Png, MetadataPolicy.Preserve, CancellationToken.None, OptimizationPreset.HighQuality);
+        Assert.IsTrue(Verify(color).Accepted);
+        Assert.IsFalse(Verify(alpha).Accepted);
+        Assert.IsFalse(Verify(metadata).Accepted);
+    }
+
+    [TestMethod]
+    public void LossyPngRejectsSignificantBitsMetadata()
+    {
+        byte[] source = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xff, 0xff]);
+        using MemoryStream output = new();
+        output.Write(source.AsSpan(0, 33));
+        WriteChunk(output, "sBIT", [16, 16, 16, 16]);
+        output.Write(source.AsSpan(33));
+        byte[] image = output.ToArray();
+        Assert.IsFalse(CandidateVerifier.Verify(image, image, ImageFormat.Png, MetadataPolicy.Preserve,
+            CancellationToken.None, OptimizationPreset.HighQuality).Accepted);
+    }
+
+    [TestMethod]
     public void EmbeddedColorProfileMustBePreserved()
     {
         using MagickImage image = new(MagickColors.Red, 8, 8);

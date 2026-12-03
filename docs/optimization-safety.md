@@ -29,7 +29,13 @@ ImageMagick's [WebP reference](https://imagemagick.org/webp/) lists these option
 - `exact=true` preserves RGB values under transparent pixels. It is off by default.
 - `method=6`, the slowest and most thorough search (default 4).
 
-These settings are intended to preserve hidden RGB data, but the output must be verified independently. A candidate is accepted only if decoding it gives the same pixel data, including RGB under alpha 0, as decoding the original. Passing the settings is not proof.
+These settings are intended to preserve hidden RGB data, but the output must be verified independently. A lossless candidate is accepted only if decoding it gives the same pixel data, including RGB under alpha 0, as decoding the original. Passing the settings is not proof. Lossy WebP explicitly uses `lossless=false`, quality 90 or 75, alpha quality 100, exact=true and method 6. Alpha samples are independently compared; lossy RGB, including hidden RGB, is not guaranteed identical.
+
+## Lossy presets
+
+High quality uses JPEG/WebP quality 90 and PNG quantization to at most 256 colors; Smaller files uses quality 75 and at most 128 PNG colors. These encoder parameters are not a guarantee of perceptual quality or savings. PNG quantization can visibly change images, especially gradients and text, and repeated lossy encoding can further degrade quality.
+
+Lossy output is opt-in. The app requires confirmation before settings enter a combination of lossy encoding and replacement without a backup, and persists the confirmed setting. Saving as a new file preserves the original. For lossy candidates, verification checks structural validity, dimensions, color space, orientation, transparency samples and metadata but does not require matching RGB samples or establish a perceptual error bound. Lossy PNG may change bit depth or palette structure; JPEG sample precision and component identifiers remain checked. Candidates that cannot preserve the required semantics are skipped.
 
 ## Animation
 
@@ -42,7 +48,7 @@ Animated PNG (APNG) and animated WebP must be skipped unless exact frame content
 - WebP removal and inputs without eligible records are left unchanged with an Unverifiable explanation; removal never silently behaves as preservation.
 - If preservation cannot be confirmed in the candidate and removal is not within the safe set, skip.
 
-PNG candidates use Magick.NET's lossless optimizer, then restore the original non-IDAT chunks only when IHDR, palette and transparency records are unchanged. If that optimizer changes the PNG color type or bit depth, a second encode is attempted with the source color type and bit depth; it is still accepted only after chunk restoration and full candidate verification. Verification checks CRCs and the resulting decoded samples. Unknown PNG chunks must be ancillary and explicitly safe to copy; otherwise they are unverifiable. JPEG MPF/multi-picture structures and unknown WebP chunk types are skipped. Inputs are limited to 32 MiB and 16 million pixels; expanded compressed PNG metadata is capped at 4 MiB before native decoding.
+Lossless PNG candidates use Magick.NET's lossless optimizer, then restore the original non-IDAT chunks only when IHDR, palette and transparency records are unchanged. If that optimizer changes the PNG color type or bit depth, a second encode is attempted with the source color type and bit depth; it is still accepted only after chunk restoration and full candidate verification. Lossy PNG quantizes the image and first attempts the original structure; a palette candidate is allowed only when its required metadata can be safely restored. PNG files with hIST, sBIT or sPLT are skipped for lossy encoding, as are palette-changing candidates with bKGD. Verification checks CRCs and decoded samples as appropriate for the selected mode. Unknown PNG chunks must be ancillary and explicitly safe to copy; otherwise they are unverifiable. JPEG MPF/multi-picture structures and unknown WebP chunk types are skipped. Inputs are limited to 32 MiB and 16 million pixels; expanded compressed PNG metadata is capped at 4 MiB before native decoding.
 
 The [PNG chunk naming rules](https://www.libpng.org/pub/png/spec/1.2/PNG-Structure.html#Chunk-naming-conventions) require editors not to copy unknown unsafe chunks after changing critical chunks, including IDAT. Retaining those records byte-for-byte would not establish their validity.
 
@@ -50,8 +56,8 @@ The [PNG chunk naming rules](https://www.libpng.org/pub/png/spec/1.2/PNG-Structu
 
 A candidate replaces the original only when all of these hold:
 
-1. It decodes without error and has the same dimensions and channel layout (bit depth up to 16 bits preserved).
-2. Pixel data match as required by the mode, checked independently of the encoder.
+1. It decodes without error and has the same dimensions, color space, orientation and transparency semantics. Lossless output also preserves channel layout and bit depth.
+2. Lossless pixel samples match exactly, including hidden RGB. Lossy output preserves alpha samples but may alter RGB and is not certified against a visual quality threshold.
 3. Metadata policy above is satisfied.
 4. The file is not animated, or animation equality is shown.
 5. The candidate is strictly smaller.

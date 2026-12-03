@@ -6,6 +6,7 @@ namespace ImageOptimizer.Services;
 public sealed class SettingsStore : ISettingsStore
 {
     private const string PolicyKey = "MetadataPolicy";
+    private const string PresetKey = "OptimizationPreset";
     private const string OutputKey = "OutputOptions";
     private const string WindowPlacementKey = "WindowPlacement";
 
@@ -28,6 +29,32 @@ public sealed class SettingsStore : ISettingsStore
     public void Save(MetadataPolicy policy)
     {
         GetApplicationData().LocalSettings.Values[PolicyKey] = policy.ToString();
+    }
+
+    public OptimizationPreset LoadPreset()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[PresetKey];
+        if (value is null)
+        {
+            return OptimizationPreset.Lossless;
+        }
+
+        if (value is string text && Enum.TryParse(text, out OptimizationPreset preset) && Enum.IsDefined(preset))
+        {
+            return preset;
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidPreset"));
+    }
+
+    public void SavePreset(OptimizationPreset preset)
+    {
+        if (!Enum.IsDefined(preset))
+        {
+            throw new ArgumentOutOfRangeException(nameof(preset));
+        }
+
+        GetApplicationData().LocalSettings.Values[PresetKey] = preset.ToString();
     }
 
     public OutputOptions LoadOutputOptions()

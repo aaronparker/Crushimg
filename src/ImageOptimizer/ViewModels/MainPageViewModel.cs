@@ -38,11 +38,26 @@ public sealed partial class MainPageViewModel : ObservableObject
             ReportError(exception);
         }
 
+        bool outputSettingsValid = false;
         try
         {
             OutputOptions output = settings.LoadOutputOptions();
             SaveAsNewFile = output.SaveAsNewFile;
             FilenameTemplate = output.FilenameTemplate;
+            outputSettingsValid = true;
+        }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
+
+        try
+        {
+            OptimizationPreset savedPreset = settings.LoadPreset();
+            if (outputSettingsValid)
+            {
+                Preset = savedPreset;
+            }
         }
         catch (Exception exception)
         {
@@ -63,6 +78,9 @@ public sealed partial class MainPageViewModel : ObservableObject
     public partial string FilenameTemplate { get; set; } = OutputOptions.DefaultTemplate;
 
     [ObservableProperty]
+    public partial OptimizationPreset Preset { get; set; }
+
+    [ObservableProperty]
     public partial bool IsAccepting { get; set; } = true;
 
     [ObservableProperty]
@@ -78,11 +96,31 @@ public sealed partial class MainPageViewModel : ObservableObject
         RemoveMetadata = remove;
     }
 
-    public void SaveOutputOptions(bool saveAsNewFile, string template)
+    public bool RequiresLossyConfirmation(OptimizationPreset preset, bool saveAsNewFile) =>
+        preset != OptimizationPreset.Lossless && !saveAsNewFile &&
+        (Preset == OptimizationPreset.Lossless || SaveAsNewFile);
+
+    public void SavePreset(OptimizationPreset preset, bool confirmed = false)
+    {
+        if (RequiresLossyConfirmation(preset, SaveAsNewFile) && !confirmed)
+        {
+            throw new InvalidOperationException(text("LossyConfirmationRequired"));
+        }
+
+        settings.SavePreset(preset);
+        Preset = preset;
+    }
+
+    public void SaveOutputOptions(bool saveAsNewFile, string template, bool confirmed = false)
     {
         if (!OutputOptions.IsValidTemplate(template))
         {
             throw new ArgumentException(text("InvalidTemplate"));
+        }
+
+        if (RequiresLossyConfirmation(Preset, saveAsNewFile) && !confirmed)
+        {
+            throw new InvalidOperationException(text("LossyConfirmationRequired"));
         }
 
         settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template));
@@ -111,7 +149,7 @@ public sealed partial class MainPageViewModel : ObservableObject
 
                 Submission submission = new(path,
                     RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve, text,
-                    new OutputOptions(SaveAsNewFile, FilenameTemplate));
+                    new OutputOptions(SaveAsNewFile, FilenameTemplate), Preset);
                 Submissions.Add(submission);
                 pending.Enqueue(submission);
             }
@@ -198,9 +236,11 @@ public sealed partial class MainPageViewModel : ObservableObject
                 {
                     await recycler.RecycleAsync(item.Path, item.OutputPath!, item.RecycleEvidence!);
                     item.OriginalRecycled = true;
-                    string message = item.MetadataPolicy == MetadataPolicy.RemoveNonessential
-                        ? "OriginalRecycledRemoval" : "OriginalRecycled";
-                    item.Detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
+                    string message = item.Preset != OptimizationPreset.Lossless
+                        ? item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledLossyRemoval" : "OriginalRecycledLossy"
+                        : item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledRemoval" : "OriginalRecycled";
+                    string detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
+                    item.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"), text("PresetResult" + item.Preset), detail);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                                    OperationCanceledException or System.ComponentModel.Win32Exception or
@@ -245,7 +285,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                 OptimizationResult result;
                 try
                 {
-                    result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions);
+                    result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions, submission.Preset);
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
@@ -258,7 +298,8 @@ public sealed partial class MainPageViewModel : ObservableObject
                 }
 
                 submission.Status = text(result.Status.ToString());
-                submission.Detail = result.Detail;
+                submission.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"),
+                    text("PresetResult" + submission.Preset), result.Detail);
                 submission.OutputPath = result.OutputPath;
                 submission.RecycleEvidence = result.RecycleEvidence;
                 submission.OriginalSize = FormatBytes(result.OriginalBytes);

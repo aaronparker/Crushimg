@@ -43,7 +43,7 @@
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
         DisplayName="Image Trimmer"
-        Description="Verified lossless image optimization"
+        Description="Image optimization with lossless and lossy options"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
