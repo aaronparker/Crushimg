@@ -2,24 +2,26 @@
 
 A single-window, .NET 10 / WinUI 3 utility for best-effort **strictly lossless** image optimization with Magick.NET. Drop PNG, JPEG or WebP files, choose **Open files**, or use File Explorer's **Open with > Image Trimmer**. Processing starts immediately and never changes the default image viewer.
 
-Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can update the same file. There is no permanent backup. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
+Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
 
-Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the image in its default viewer or show it selected in File Explorer.
+Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the resulting image in its default viewer or show it selected in File Explorer.
 
 ## Requirements and support
 
 - Windows 11 (build 22000 or newer); x64 and ARM64 packages.
 - Windows Server 2025 or newer requires **Desktop Experience**, MSIX deployment support and an interactive desktop. Server Core is not supported.
 - The app bundles .NET and Windows App SDK runtimes; no separate ImageMagick installation is required.
-- Atomic updates currently require a writable **local NTFS** file with functioning Transactional NTFS (TxF). Network shares, ReFS, unavailable transactions, linked files and other unverifiable cases are skipped rather than using an unsafe overwrite.
+- Replacing an original requires a writable **local NTFS** file with functioning Transactional NTFS (TxF). Saving a new file does not use TxF and can work with OneDrive cloud files; it requires permission to create files in the original folder. Linked files and other unverifiable cases are skipped.
 
 Windows 11 x64 development execution, a native ARM64 packaged development launch, and Release builds for both architectures are verified. Full ARM64 scenario coverage, Server 2025 deployment, contrast themes and every supported Windows release still require testing on the corresponding machines. Microsoft's current [Windows App SDK support table](https://learn.microsoft.com/windows/apps/windows-app-sdk/support) does not explicitly list Server 2025; this repository does **not** claim vendor-certified Server 2025 support.
 
 ## Behavior
 
-The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. The saved policy is captured when each file is submitted, so changing it does not affect queued or active work. Results are not persisted.
+The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. Optionally save a verified, smaller image as a new file beside the original instead of replacing it. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, which is retained automatically. Existing output names are never overwritten; a number is added instead. The saved settings are captured when each file is submitted, so changing them does not affect queued or active work. Results are not persisted.
 
-The dismissible message banner appears only on Images. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
+After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths; changed originals or optimized files are skipped. Windows recycling is path-based, so another process can still replace an original after the check. If Windows warns that an item cannot be recycled, cancel the operation.
+
+The dismissible message banner appears on Images and Settings. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
 
 Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 16 million pixels are left unchanged with an explanation.
 

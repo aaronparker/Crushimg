@@ -139,7 +139,7 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'About tab contains application and safety details' {
         Invoke-Ui @('invoke', 'AboutNavigation')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-        foreach ($label in @('About', 'Image Trimmer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Replaces the same file only when verified lossless and strictly smaller')) {
+        foreach ($label in @('About', 'Image Trimmer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified lossless, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         Save-Screenshot '03-about.png'
@@ -225,11 +225,11 @@ public static class ImageOptimizerUiFixture
             Invoke-Ui @('invoke', 'OpenInViewer')
             Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '5000')
             Save-Screenshot '06-missing-file-error.png'
-            foreach ($tab in @('SettingsItem', 'AboutNavigation')) {
-                Invoke-Ui @('invoke', $tab)
-                $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-                if ($tree.Contains('Could not complete the operation:')) { throw 'The message banner appears outside Images.' }
-            }
+            Invoke-Ui @('invoke', 'SettingsItem')
+            Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '3000')
+            Invoke-Ui @('invoke', 'AboutNavigation')
+            $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+            if ($tree.Contains('Could not complete the operation:')) { throw 'The message banner appears on About.' }
             Invoke-Ui @('invoke', 'FilesNavigation')
             Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '3000')
             Invoke-Ui @('invoke', 'CloseButton', '--root', 'ErrorBanner', '--type', 'Button')

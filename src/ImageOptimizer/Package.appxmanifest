@@ -51,6 +51,7 @@
         <uap:Extension Category="windows.fileTypeAssociation">
           <uap3:FileTypeAssociation Name="imageoptimizer.images">
             <uap:DisplayName>ms-resource:AppTitle</uap:DisplayName>
+            <uap:Logo>Assets\OpenWithLogo.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.png</uap:FileType>
               <uap:FileType>.jpg</uap:FileType>

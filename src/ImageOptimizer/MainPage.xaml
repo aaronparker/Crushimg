@@ -41,6 +41,9 @@
                                       AutomationProperties.AutomationId="OpenFiles" />
                         <AppBarButton x:Uid="ClearCompleted" Icon="Clear" Click="OnClearCompleted"
                                       AutomationProperties.AutomationId="ClearCompleted" />
+                        <AppBarButton x:Uid="DeleteOriginals" Icon="Delete" Click="OnDeleteOriginals"
+                                      IsEnabled="{x:Bind ViewModel.CanDeleteOriginals, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="DeleteOriginals" />
                     </CommandBar>
                     <Grid Grid.Row="2">
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -124,10 +127,22 @@
                     <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
                         <TextBlock x:Uid="SettingsHeading" Style="{ThemeResource TitleTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level1" />
+                        <InfoBar Severity="Error" IsClosable="True" Closed="OnErrorClosed"
+                                 IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
+                                 Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
                         <ToggleSwitch x:Name="MetadataToggle" x:Uid="MetadataToggle"
                                       IsOn="{x:Bind ViewModel.RemoveMetadata, Mode=OneWay}" Toggled="OnMetadataToggled"
                                       AutomationProperties.AutomationId="MetadataToggle" />
                         <TextBlock x:Uid="MetadataHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+                        <ToggleSwitch x:Name="SaveAsNewToggle" x:Uid="SaveAsNewToggle"
+                                      IsOn="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}" Toggled="OnSaveAsNewToggled"
+                                      AutomationProperties.AutomationId="SaveAsNewToggle" />
+                        <TextBox x:Name="FilenameTemplateBox" x:Uid="FilenameTemplateBox"
+                                 Text="{x:Bind ViewModel.FilenameTemplate, Mode=OneWay}"
+                                 IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
+                                 LostFocus="OnFilenameTemplateLostFocus"
+                                 AutomationProperties.AutomationId="FilenameTemplateBox" />
+                        <TextBlock x:Uid="FilenameTemplateHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
                     </StackPanel>
                 </ScrollViewer>
                 <ScrollViewer x:Name="AboutPanel" Grid.Row="0" Visibility="Collapsed"

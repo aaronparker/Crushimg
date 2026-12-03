@@ -21,12 +21,36 @@ public sealed record OptimizationResult(
     OptimizationStatus Status,
     long OriginalBytes,
     long ResultBytes,
-    string Detail);
+    string Detail,
+    string? OutputPath = null,
+    RecycleEvidence? RecycleEvidence = null);
+
+public sealed record OutputOptions(bool SaveAsNewFile, string FilenameTemplate)
+{
+    public const string DefaultTemplate = "{name}-optimized";
+    public static OutputOptions Default { get; } = new(false, DefaultTemplate);
+
+    public static bool IsValidTemplate(string? template)
+    {
+        if (string.IsNullOrWhiteSpace(template) ||
+            template.IndexOf("{name}", StringComparison.Ordinal) < 0 ||
+            template.IndexOf("{name}", StringComparison.Ordinal) != template.LastIndexOf("{name}", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string remaining = template.Replace("{name}", "", StringComparison.Ordinal);
+        return remaining.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+               !remaining.Contains('{') && !remaining.Contains('}') &&
+               !template.EndsWith(' ') && !template.EndsWith('.');
+    }
+}
 
 public interface IImageOptimizationService
 {
     Task<OptimizationResult> OptimizeAsync(
         string path,
         MetadataPolicy metadataPolicy,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        OutputOptions? outputOptions = null);
 }

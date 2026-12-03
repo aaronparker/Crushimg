@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace ImageOptimizer.Core;
@@ -7,6 +8,7 @@ namespace ImageOptimizer.Core;
 internal sealed class PrivateCandidateFile : IDisposable
 {
     private readonly FileStream stream;
+    private bool published;
 
     private PrivateCandidateFile(string path, FileStream stream)
     {
@@ -15,6 +17,31 @@ internal sealed class PrivateCandidateFile : IDisposable
     }
 
     internal string Path { get; }
+    internal TransactionalFileCommit.FileIdentity Identity => TransactionalFileCommit.ReadIdentity(stream.SafeFileHandle);
+
+    internal bool TryPublish(string destination)
+    {
+        byte[] name = Encoding.Unicode.GetBytes(destination);
+        int rootOffset = IntPtr.Size == 8 ? 8 : 4;
+        int lengthOffset = rootOffset + IntPtr.Size;
+        int nameOffset = lengthOffset + sizeof(uint);
+        byte[] information = new byte[nameOffset + name.Length];
+        BitConverter.GetBytes(name.Length).CopyTo(information, lengthOffset);
+        name.CopyTo(information, nameOffset);
+        if (SetFileInformationByHandle(stream.SafeFileHandle, 3, information, (uint)information.Length))
+        {
+            published = true;
+            return true;
+        }
+
+        int error = Marshal.GetLastWin32Error();
+        if (error is 80 or 183)
+        {
+            return false;
+        }
+
+        throw new Win32Exception(error);
+    }
 
     internal static PrivateCandidateFile Create(string directory, byte[] contents)
     {
@@ -82,7 +109,7 @@ internal sealed class PrivateCandidateFile : IDisposable
         try
         {
             byte[] delete = [1];
-            if (!SetFileInformationByHandle(stream.SafeFileHandle, 4, delete, 1))
+            if (!published && !SetFileInformationByHandle(stream.SafeFileHandle, 4, delete, 1))
             {
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not delete the temporary candidate: " + Path);
             }

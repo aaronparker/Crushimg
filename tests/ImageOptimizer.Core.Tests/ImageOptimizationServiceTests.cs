@@ -179,6 +179,180 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
+    public async Task SaveAsNewKeepsOriginalAndNumbersExistingOutputs()
+    {
+        string path = Path.Combine(directory, "unoptimized.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+        File.WriteAllBytes(path, before);
+        string existing = Path.Combine(directory, "unoptimized-optimized.jpg");
+        File.WriteAllBytes(existing, [9, 8, 7]);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, OutputOptions.DefaultTemplate));
+
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.AreEqual(Path.Combine(directory, "unoptimized-optimized (2).jpg"), result.OutputPath);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, File.ReadAllBytes(existing));
+        byte[] after = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(after.Length < before.Length);
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
+        Assert.HasCount(3, Directory.GetFiles(directory));
+    }
+
+    [TestMethod]
+    public async Task SaveAsNewRejectsInvalidTemplateWithoutWriting()
+    {
+        string path = Path.Combine(directory, "input.jpg");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "..\\{name}"));
+        Assert.AreEqual(OptimizationStatus.Failed, result.Status);
+        Assert.HasCount(1, Directory.GetFiles(directory));
+    }
+
+    [TestMethod]
+    public async Task SaveAsNewNeverReplacesOriginalWhenTemplateHasNoSuffix()
+    {
+        string path = Path.Combine(directory, "input.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+        File.WriteAllBytes(path, before);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}"));
+
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.AreEqual(Path.Combine(directory, "input (2).jpg"), result.OutputPath);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task RecyclingRejectsChangedOriginalOrOutput(bool changeOriginal)
+    {
+        string path = Path.Combine(directory, "recycle-source.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        File.WriteAllBytes(path, image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false }));
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, OutputOptions.DefaultTemplate));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsNotNull(result.OutputPath);
+        Assert.IsNotNull(result.RecycleEvidence);
+
+        File.WriteAllBytes(changeOriginal ? path : result.OutputPath, [1, 2, 3]);
+        bool called = false;
+        OriginalRecycler recycler = new(_ => called = true);
+        await Assert.ThrowsExactlyAsync<IOException>(() => recycler.RecycleAsync(path, result.OutputPath, result.RecycleEvidence));
+        Assert.IsFalse(called);
+        Assert.IsTrue(File.Exists(path));
+        Assert.IsTrue(File.Exists(result.OutputPath));
+    }
+
+    [TestMethod]
+    public async Task RecyclingProtectsVerifiedOutputDuringShellOperation()
+    {
+        string path = Path.Combine(directory, "recycle-source.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        File.WriteAllBytes(path, image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false }));
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, OutputOptions.DefaultTemplate));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsNotNull(result.OutputPath);
+        Assert.IsNotNull(result.RecycleEvidence);
+
+        bool called = false;
+        OriginalRecycler recycler = new(original =>
+        {
+            Assert.AreEqual(path, original);
+            Assert.ThrowsExactly<IOException>(() => File.WriteAllBytes(result.OutputPath, [1]));
+            called = true;
+        });
+        await recycler.RecycleAsync(path, result.OutputPath, result.RecycleEvidence);
+        Assert.IsTrue(called);
+        Assert.IsTrue(File.Exists(path));
+    }
+
+    [TestMethod]
+    public async Task RecyclingRejectsByteIdenticalReplacement()
+    {
+        string path = Path.Combine(directory, "recycle-source.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, OutputOptions.DefaultTemplate));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsNotNull(result.OutputPath);
+        Assert.IsNotNull(result.RecycleEvidence);
+
+        File.Move(path, path + ".old");
+        File.WriteAllBytes(path, before);
+        bool called = false;
+        OriginalRecycler recycler = new(_ => called = true);
+        await Assert.ThrowsExactlyAsync<IOException>(() => recycler.RecycleAsync(path, result.OutputPath, result.RecycleEvidence));
+        Assert.IsFalse(called);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task SaveAsNewSupportsReadOnlyOriginal()
+    {
+        string path = Path.Combine(directory, "readonly.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+        File.WriteAllBytes(path, before);
+        File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+        try
+        {
+            OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+                new OutputOptions(true, OutputOptions.DefaultTemplate));
+            Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+            Assert.IsTrue(File.Exists(result.OutputPath));
+        }
+
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
+    [TestMethod]
+    public async Task UnavailableTransactionSuggestsNewFileWithoutChangingOriginal()
+    {
+        string path = Path.Combine(directory, "locked-commit.jpg");
+        using MagickImage image = new(MagickColors.Red, 128, 128);
+        image.Quality = 80;
+        byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+        File.WriteAllBytes(path, before);
+        FileStream? guard = null;
+        ImageOptimizationService blocked = new(() =>
+            guard = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
+        try
+        {
+            OptimizationResult result = await blocked.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+            Assert.AreEqual(OptimizationStatus.Unverifiable, result.Status, result.Detail);
+            StringAssert.Contains(result.Detail, "OneDrive");
+            StringAssert.Contains(result.Detail, "Save optimized images as new files");
+            StringAssert.Contains(result.Detail, "original was not changed");
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            guard?.Dispose();
+        }
+    }
+
+    [TestMethod]
     public async Task TransparentWebPIsVerifiedBeforePublication()
     {
         string path = Path.Combine(directory, "transparent.webp");

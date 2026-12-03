@@ -15,6 +15,18 @@
   <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
   <data name="ClearCompleted.Label" xml:space="preserve"><value>Clear completed</value></data>
   <data name="ClearCompleted.AutomationProperties.Name" xml:space="preserve"><value>Clear completed results</value></data>
+  <data name="DeleteOriginals.Label" xml:space="preserve"><value>Delete originals</value></data>
+  <data name="DeleteOriginals.AutomationProperties.Name" xml:space="preserve"><value>Move eligible originals to the Recycle Bin</value></data>
+  <data name="RecycleTitle" xml:space="preserve"><value>Delete originals?</value></data>
+  <data name="RecycleConfirmation" xml:space="preserve"><value>Move the originals listed below to the Recycle Bin? Files: {0}.</value></data>
+  <data name="RecycleButton" xml:space="preserve"><value>Move to Recycle Bin</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
+  <data name="RecycleUnavailable" xml:space="preserve"><value>Wait for optimization to finish and try again.</value></data>
+  <data name="RecyclingInProgress" xml:space="preserve"><value>Wait for originals to finish moving to the Recycle Bin.</value></data>
+  <data name="OriginalRecycled" xml:space="preserve"><value>Saved verified lossless image as {0}; the original was moved to the Recycle Bin.</value></data>
+  <data name="OriginalRecycledRemoval" xml:space="preserve"><value>Saved verified image as {0}; the original was moved to the Recycle Bin. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
+  <data name="RecycleFailed" xml:space="preserve"><value>Could not recycle the original: {0}</value></data>
+  <data name="RecycleSomeFailed" xml:space="preserve"><value>Some originals could not be moved to the Recycle Bin. See the affected results for details.</value></data>
   <data name="FileResults.AutomationProperties.Name" xml:space="preserve"><value>Image optimization results</value></data>
   <data name="OpenInViewer.Text" xml:space="preserve"><value>Open in default viewer</value></data>
   <data name="ShowInExplorer.Text" xml:space="preserve"><value>Show in File Explorer</value></data>
@@ -30,14 +42,21 @@
   <data name="MetadataToggle.OnContent" xml:space="preserve"><value>Remove only when proven safe</value></data>
   <data name="MetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Remove nonessential metadata</value></data>
   <data name="MetadataHelp.Text" xml:space="preserve"><value>Color profiles, orientation and playback must be preserved. If metadata cannot be removed selectively without impairing appearance, the original is left unchanged.</value></data>
+  <data name="SaveAsNewToggle.Header" xml:space="preserve"><value>Save optimized images as new files</value></data>
+  <data name="SaveAsNewToggle.AutomationProperties.Name" xml:space="preserve"><value>Save optimized images as new files</value></data>
+  <data name="FilenameTemplateBox.Header" xml:space="preserve"><value>Filename template</value></data>
+  <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
+  <data name="FilenameTemplateHelp.Text" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
   <data name="AboutNavigation.Content" xml:space="preserve"><value>About</value></data>
   <data name="AboutNavigation.AutomationProperties.Name" xml:space="preserve"><value>About</value></data>
   <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
   <data name="AboutName.Text" xml:space="preserve"><value>Image Trimmer</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>
   <data name="AboutVersion.Text" xml:space="preserve"><value>Version 1.0.0</value></data>
-  <data name="AboutSafety.Text" xml:space="preserve"><value>Replaces the same file only when verified lossless and strictly smaller. No backup is kept. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
+  <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified lossless, strictly smaller images. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
+  <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>
+  <data name="InvalidTemplate" xml:space="preserve"><value>Use {name} exactly once and only valid filename characters in the template.</value></data>
   <data name="ErrorFormat" xml:space="preserve"><value>Could not complete the operation: {0}</value></data>
   <data name="PackageIdentityRequired" xml:space="preserve"><value>Launch the installed MSIX app from Start or Open With. For development, use winapp run instead of the loose executable in the bin folder.</value></data>
   <data name="FilesOnly" xml:space="preserve"><value>Submit PNG, JPEG or WebP files. Folders and other activation types are not supported.</value></data>
@@ -48,7 +67,7 @@
   <data name="Closing" xml:space="preserve"><value>Closing: cancelling queued work and waiting for the active file to be safe...</value></data>
   <data name="CancelledDetail" xml:space="preserve"><value>Cancelled. The original was not replaced.</value></data>
   <data name="Optimized" xml:space="preserve"><value>Optimized</value></data>
-  <data name="NotSmaller" xml:space="preserve"><value>Not smaller</value></data>
+  <data name="NotSmaller" xml:space="preserve"><value>No change</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Unsupported</value></data>
   <data name="Unverifiable" xml:space="preserve"><value>Unverifiable</value></data>
   <data name="Failed" xml:space="preserve"><value>Failed</value></data>
