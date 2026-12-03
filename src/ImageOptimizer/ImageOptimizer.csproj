@@ -19,9 +19,21 @@
     <Nullable>enable</Nullable>
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <ShellExtensionPlatform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</ShellExtensionPlatform>
+    <ShellExtensionPlatform Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</ShellExtensionPlatform>
   </PropertyGroup>
 
+  <Target Name="BuildShellExtension" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(ShellExtensionPlatform)' == ''" Text="The Explorer extension supports win-x64 and win-arm64 only." />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Build-ShellExtension.ps1&quot; -Platform $(ShellExtensionPlatform) -Configuration $(Configuration)" />
+  </Target>
+
   <ItemGroup>
+    <Content Include="$(MSBuildProjectDirectory)\obj\ShellExtension\$(ShellExtensionPlatform)\$(Configuration)\ImageOptimizer.ShellExtension.dll">
+      <Link>ImageOptimizer.ShellExtension.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <Content Include="Assets\png.png" />
     <Content Include="Assets\jpeg.png" />
     <Content Include="Assets\image.png" />

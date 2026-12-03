@@ -4,6 +4,76 @@ namespace ImageOptimizer.Core;
 
 internal static class PngCandidate
 {
+    internal static bool SupportsLossyEncoding(byte[] original)
+    {
+        List<byte[]>? chunks = ReadChunks(original);
+        return chunks is not null && !chunks.Any(chunk =>
+            chunk.AsSpan(4, 4).SequenceEqual("hIST"u8) ||
+            chunk.AsSpan(4, 4).SequenceEqual("sBIT"u8) ||
+            chunk.AsSpan(4, 4).SequenceEqual("sPLT"u8));
+    }
+
+    internal static byte[]? RestoreMetadataForPalette(byte[] original, byte[] candidate)
+    {
+        List<byte[]>? first = ReadChunks(original);
+        List<byte[]>? second = ReadChunks(candidate);
+        if (first is null || second is null || second[0].Length != 25 || second[0][17] != 3 ||
+            first.Any(chunk => chunk.AsSpan(4, 4).SequenceEqual("bKGD"u8) ||
+                               chunk.AsSpan(4, 4).SequenceEqual("hIST"u8) ||
+                               chunk.AsSpan(4, 4).SequenceEqual("sBIT"u8) ||
+                               chunk.AsSpan(4, 4).SequenceEqual("sPLT"u8)))
+        {
+            return null;
+        }
+
+        using MemoryStream output = new();
+        output.Write(candidate.AsSpan(0, 8));
+        output.Write(second[0]);
+        bool afterData = false;
+        foreach (byte[] chunk in first)
+        {
+            ReadOnlySpan<byte> type = chunk.AsSpan(4, 4);
+            if (type.SequenceEqual("IDAT"u8))
+            {
+                afterData = true;
+            }
+            else if (!afterData && !IsImageChunk(type))
+            {
+                output.Write(chunk);
+            }
+        }
+
+        foreach (byte[] chunk in second.Skip(1))
+        {
+            ReadOnlySpan<byte> type = chunk.AsSpan(4, 4);
+            if (type.SequenceEqual("PLTE"u8) || type.SequenceEqual("tRNS"u8) || type.SequenceEqual("IDAT"u8))
+            {
+                output.Write(chunk);
+            }
+        }
+
+        afterData = false;
+        foreach (byte[] chunk in first)
+        {
+            ReadOnlySpan<byte> type = chunk.AsSpan(4, 4);
+            if (type.SequenceEqual("IDAT"u8))
+            {
+                afterData = true;
+            }
+            else if (afterData && !IsImageChunk(type))
+            {
+                output.Write(chunk);
+            }
+        }
+        output.Write(second[^1]);
+        return output.ToArray();
+    }
+
+    private static bool IsImageChunk(ReadOnlySpan<byte> type) =>
+        type.SequenceEqual("IHDR"u8) || type.SequenceEqual("PLTE"u8) ||
+        type.SequenceEqual("tRNS"u8) || type.SequenceEqual("IDAT"u8) ||
+        type.SequenceEqual("IEND"u8);
+
     internal static byte[]? RestoreOriginalChunks(byte[] original, byte[] candidate)
     {
         List<byte[]>? first = ReadChunks(original);

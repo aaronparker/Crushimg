@@ -4,9 +4,9 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="AppTitle" xml:space="preserve"><value>Image Trimmer</value></data>
-  <data name="OpenVerb" xml:space="preserve"><value>Optimize losslessly</value></data>
-  <data name="AppTitleBar.Title" xml:space="preserve"><value>Image Trimmer</value></data>
+  <data name="AppTitle" xml:space="preserve"><value>Image Trim</value></data>
+  <data name="OpenVerb" xml:space="preserve"><value>Optimize image</value></data>
+  <data name="AppTitleBar.Title" xml:space="preserve"><value>Image Trim</value></data>
   <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
   <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
@@ -24,6 +24,8 @@
   <data name="RecycleUnavailable" xml:space="preserve"><value>Wait for optimization to finish and try again.</value></data>
   <data name="RecyclingInProgress" xml:space="preserve"><value>Wait for originals to finish moving to the Recycle Bin.</value></data>
   <data name="OriginalRecycled" xml:space="preserve"><value>Saved verified lossless image as {0}; the original was moved to the Recycle Bin.</value></data>
+  <data name="OriginalRecycledLossy" xml:space="preserve"><value>Saved lossy image as {0}; the original was moved to the Recycle Bin.</value></data>
+  <data name="OriginalRecycledLossyRemoval" xml:space="preserve"><value>Saved lossy image as {0}; the original was moved to the Recycle Bin. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
   <data name="OriginalRecycledRemoval" xml:space="preserve"><value>Saved verified image as {0}; the original was moved to the Recycle Bin. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
   <data name="RecycleFailed" xml:space="preserve"><value>Could not recycle the original: {0}</value></data>
   <data name="RecycleSomeFailed" xml:space="preserve"><value>Some originals could not be moved to the Recycle Bin. See the affected results for details.</value></data>
@@ -37,6 +39,27 @@
   <data name="ResultLabel.Text" xml:space="preserve"><value>Resulting size</value></data>
   <data name="SavingsLabel.Text" xml:space="preserve"><value>Saved</value></data>
   <data name="SettingsHeading.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="OptimizationSection.Header" xml:space="preserve"><value>Optimization</value></data>
+  <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>
+  <data name="MetadataSection.Header" xml:space="preserve"><value>Metadata</value></data>
+  <data name="MetadataSection.AutomationProperties.Name" xml:space="preserve"><value>Metadata</value></data>
+  <data name="OutputSection.Header" xml:space="preserve"><value>Output</value></data>
+  <data name="OutputSection.AutomationProperties.Name" xml:space="preserve"><value>Output</value></data>
+  <data name="PresetOptions.Header" xml:space="preserve"><value>Optimization level</value></data>
+  <data name="PresetOptions.AutomationProperties.Name" xml:space="preserve"><value>Optimization level</value></data>
+  <data name="PresetLossless.Content" xml:space="preserve"><value>Lossless (recommended)</value></data>
+  <data name="PresetHighQuality.Content" xml:space="preserve"><value>High quality (lossy)</value></data>
+  <data name="PresetSmallerFiles.Content" xml:space="preserve"><value>Smaller files (lossy)</value></data>
+  <data name="PresetHelp.Text" xml:space="preserve"><value>Lossy levels change image pixels. PNG colors are reduced, which can affect gradients, text and transparency. A smaller file is not guaranteed. Save as a new file to keep the original.</value></data>
+  <data name="PresetResultLossless" xml:space="preserve"><value>Lossless</value></data>
+  <data name="PresetResultHighQuality" xml:space="preserve"><value>High quality (lossy)</value></data>
+  <data name="PresetResultSmallerFiles" xml:space="preserve"><value>Smaller files (lossy)</value></data>
+  <data name="PresetResultFormat" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="LossyConfirmTitle" xml:space="preserve"><value>Replace originals with lossy images?</value></data>
+  <data name="LossyConfirmMessage" xml:space="preserve"><value>Lossy optimization irreversibly changes pixels and replaces the original without a backup. This applies to files submitted while these settings are active.</value></data>
+  <data name="LossyConfirmButton" xml:space="preserve"><value>Replace originals</value></data>
+  <data name="LossyConfirmationRequired" xml:space="preserve"><value>Confirm before enabling lossy replacement of originals.</value></data>
+  <data name="InvalidPreset" xml:space="preserve"><value>The saved optimization level is invalid. Lossless optimization is active.</value></data>
   <data name="MetadataToggle.Header" xml:space="preserve"><value>Remove nonessential metadata</value></data>
   <data name="MetadataToggle.OffContent" xml:space="preserve"><value>Preserve metadata (recommended)</value></data>
   <data name="MetadataToggle.OnContent" xml:space="preserve"><value>Remove only when proven safe</value></data>
@@ -50,12 +73,13 @@
   <data name="AboutNavigation.Content" xml:space="preserve"><value>About</value></data>
   <data name="AboutNavigation.AutomationProperties.Name" xml:space="preserve"><value>About</value></data>
   <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
-  <data name="AboutName.Text" xml:space="preserve"><value>Image Trimmer</value></data>
+  <data name="AboutName.Text" xml:space="preserve"><value>Image Trim</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>
   <data name="AboutVersion.Text" xml:space="preserve"><value>Version 1.0.0</value></data>
-  <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified lossless, strictly smaller images. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
+  <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>
+  <data name="InvalidWindowPlacement" xml:space="preserve"><value>The saved window position or size is invalid.</value></data>
   <data name="InvalidTemplate" xml:space="preserve"><value>Use {name} exactly once and only valid filename characters in the template.</value></data>
   <data name="ErrorFormat" xml:space="preserve"><value>Could not complete the operation: {0}</value></data>
   <data name="PackageIdentityRequired" xml:space="preserve"><value>Launch the installed MSIX app from Start or Open With. For development, use winapp run instead of the loose executable in the bin folder.</value></data>

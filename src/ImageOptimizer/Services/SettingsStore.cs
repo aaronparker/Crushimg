@@ -6,7 +6,9 @@ namespace ImageOptimizer.Services;
 public sealed class SettingsStore : ISettingsStore
 {
     private const string PolicyKey = "MetadataPolicy";
+    private const string PresetKey = "OptimizationPreset";
     private const string OutputKey = "OutputOptions";
+    private const string WindowPlacementKey = "WindowPlacement";
 
     public MetadataPolicy Load()
     {
@@ -27,6 +29,32 @@ public sealed class SettingsStore : ISettingsStore
     public void Save(MetadataPolicy policy)
     {
         GetApplicationData().LocalSettings.Values[PolicyKey] = policy.ToString();
+    }
+
+    public OptimizationPreset LoadPreset()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[PresetKey];
+        if (value is null)
+        {
+            return OptimizationPreset.Lossless;
+        }
+
+        if (value is string text && Enum.TryParse(text, out OptimizationPreset preset) && Enum.IsDefined(preset))
+        {
+            return preset;
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidPreset"));
+    }
+
+    public void SavePreset(OptimizationPreset preset)
+    {
+        if (!Enum.IsDefined(preset))
+        {
+            throw new ArgumentOutOfRangeException(nameof(preset));
+        }
+
+        GetApplicationData().LocalSettings.Values[PresetKey] = preset.ToString();
     }
 
     public OutputOptions LoadOutputOptions()
@@ -61,6 +89,47 @@ public sealed class SettingsStore : ISettingsStore
             ["FilenameTemplate"] = options.FilenameTemplate
         };
         GetApplicationData().LocalSettings.Values[OutputKey] = composite;
+    }
+
+    public WindowPlacement? LoadWindowPlacement()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[WindowPlacementKey];
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value is ApplicationDataCompositeValue composite &&
+            composite["X"] is int x && composite["Y"] is int y &&
+            composite["Width"] is int width && composite["Height"] is int height &&
+            composite["Maximized"] is bool maximized)
+        {
+            WindowPlacement placement = new(x, y, width, height, maximized);
+            if (placement.IsValid)
+            {
+                return placement;
+            }
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidWindowPlacement"));
+    }
+
+    public void SaveWindowPlacement(WindowPlacement placement)
+    {
+        if (!placement.IsValid)
+        {
+            throw new ArgumentException(Strings.Get("InvalidWindowPlacement"));
+        }
+
+        ApplicationDataCompositeValue composite = new()
+        {
+            ["X"] = placement.X,
+            ["Y"] = placement.Y,
+            ["Width"] = placement.Width,
+            ["Height"] = placement.Height,
+            ["Maximized"] = placement.Maximized
+        };
+        GetApplicationData().LocalSettings.Values[WindowPlacementKey] = composite;
     }
 
     private static ApplicationData GetApplicationData()

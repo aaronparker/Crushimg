@@ -30,6 +30,207 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
+    public async Task JpegAbovePreviousPixelLimitCanProduceVerifiedCandidate()
+    {
+        string path = Path.Combine(directory, "large.jpg");
+        using (MagickImage image = new(MagickColors.Red, 4001, 4000))
+        {
+            image.SetAttribute("comment", "removable metadata");
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"));
+
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        Assert.IsTrue(CandidateVerifier.Verify(before, candidate, ImageFormat.Jpeg, MetadataPolicy.RemoveNonessential).Accepted);
+    }
+
+    [TestMethod]
+    public async Task InputAboveByteLimitIsRejectedWithoutModification()
+    {
+        string path = Path.Combine(directory, "oversized.jpg");
+        using (FileStream file = File.Create(path))
+        {
+            file.SetLength(32L * 1024 * 1024 + 1);
+        }
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status);
+        Assert.AreEqual("The file exceeds the input size or image dimension limit.", result.Detail);
+        Assert.AreEqual(32L * 1024 * 1024 + 1, new FileInfo(path).Length);
+    }
+
+    [TestMethod]
+    public async Task ImageAbovePixelLimitIsRejectedBeforeDecode()
+    {
+        string path = Path.Combine(directory, "oversized.png");
+        using MemoryStream png = new();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, 8001);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 5000);
+        header[8] = 8;
+        header[9] = 2;
+        WriteChunk(png, "IHDR", header);
+        WriteChunk(png, "IDAT", []);
+        WriteChunk(png, "IEND", []);
+        byte[] before = png.ToArray();
+        File.WriteAllBytes(path, before);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status);
+        Assert.AreEqual("The file exceeds the input size or image dimension limit.", result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    [DataRow("png", MagickFormat.Png, OptimizationPreset.HighQuality)]
+    [DataRow("png", MagickFormat.Png, OptimizationPreset.SmallerFiles)]
+    [DataRow("jpg", MagickFormat.Jpeg, OptimizationPreset.HighQuality)]
+    [DataRow("jpg", MagickFormat.Jpeg, OptimizationPreset.SmallerFiles)]
+    [DataRow("webp", MagickFormat.WebP, OptimizationPreset.HighQuality)]
+    [DataRow("webp", MagickFormat.WebP, OptimizationPreset.SmallerFiles)]
+    public async Task LossyPresetsProduceSmallerVerifiedImages(string extension, MagickFormat format, OptimizationPreset preset)
+    {
+        string path = Path.Combine(directory, "gradient." + extension);
+        using (MagickImage image = new(MagickColors.Black, 128, 128))
+        {
+            image.Depth = 8;
+            image.Quality = 100;
+            using (IPixelCollection<ushort> pixels = image.GetPixels())
+            {
+                uint random = 1729;
+                for (int y = 0; y < 128; y++)
+                {
+                    for (int x = 0; x < 128; x++)
+                    {
+                        random = unchecked(random * 1664525 + 1013904223);
+                        pixels.SetPixel(x, y, [(ushort)((random >> 24) * 257), (ushort)(((random >> 16) & 255) * 257), (ushort)(((random >> 8) & 255) * 257)]);
+                    }
+                }
+            }
+
+            byte[] data = format switch
+            {
+                MagickFormat.Png => image.ToByteArray(new PngWriteDefines { CompressionLevel = 0 }),
+                MagickFormat.WebP => image.ToByteArray(new WebPWriteDefines { Lossless = true, Exact = true }),
+                _ => image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false })
+            };
+            File.WriteAllBytes(path, data);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), preset);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        byte[] after = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(after.Length < before.Length);
+        ImageFormat imageFormat = format == MagickFormat.Png ? ImageFormat.Png : format == MagickFormat.WebP ? ImageFormat.WebP : ImageFormat.Jpeg;
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, imageFormat, MetadataPolicy.Preserve, CancellationToken.None, preset).Accepted);
+        Assert.IsFalse(CandidateVerifier.Verify(before, after, imageFormat, MetadataPolicy.Preserve).Accepted);
+        uint quality = preset == OptimizationPreset.HighQuality ? 90u : 75u;
+        if (format == MagickFormat.Png)
+        {
+            using MagickImage output = new(after, format);
+            using IPixelCollection<ushort> pixels = output.GetPixels();
+            ushort[] samples = pixels.ToShortArray(0, 0, output.Width, output.Height, PixelMapping.RGBA)!;
+            HashSet<(ushort, ushort, ushort)> colors = [];
+            for (int i = 0; i < samples.Length; i += 4)
+            {
+                colors.Add((samples[i], samples[i + 1], samples[i + 2]));
+            }
+            Assert.IsTrue(colors.Count <= (preset == OptimizationPreset.HighQuality ? 256 : 128), $"Found {colors.Count} colors.");
+        }
+        else if (format == MagickFormat.WebP)
+        {
+            using MagickImage input = new(before, format);
+            input.Quality = quality;
+            byte[] expected = input.ToByteArray(new WebPWriteDefines { Lossless = false, Exact = true, AlphaQuality = 100, Method = 6 });
+            CollectionAssert.AreEqual(expected, after);
+        }
+        else
+        {
+            using MemoryStream expected = new();
+            expected.Write(before);
+            expected.Position = 0;
+            Assert.IsTrue(new ImageMagick.ImageOptimizers.JpegOptimizer().Compress(expected, quality));
+            CollectionAssert.AreEqual(expected.ToArray(), after);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("png", MagickFormat.Png)]
+    [DataRow("jpg", MagickFormat.Jpeg)]
+    public async Task LossyPresetCanRemoveOnlyAllowedMetadata(string extension, MagickFormat format)
+    {
+        string path = Path.Combine(directory, "comment." + extension);
+        using (MagickImage image = new(MagickColors.Red, 128, 128))
+        {
+            image.Depth = 8;
+            image.Quality = 100;
+            image.SetAttribute("comment", "remove this comment");
+            byte[] data = format == MagickFormat.Png
+                ? image.ToByteArray(new PngWriteDefines { CompressionLevel = 0 })
+                : image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+            File.WriteAllBytes(path, data);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] after = File.ReadAllBytes(result.OutputPath!);
+        ImageFormat imageFormat = format == MagickFormat.Png ? ImageFormat.Png : ImageFormat.Jpeg;
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, imageFormat, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, OptimizationPreset.SmallerFiles).Accepted);
+    }
+
+    [TestMethod]
+    public async Task LossyPngPreservesTransparencySamples()
+    {
+        string path = Path.Combine(directory, "transparent.png");
+        using MemoryStream png = new();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, 64);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 64);
+        header[8] = 8;
+        header[9] = 6;
+        WriteChunk(png, "IHDR", header);
+        using MemoryStream compressed = new();
+        using (ZLibStream compressor = new(compressed, CompressionLevel.NoCompression, leaveOpen: true))
+        {
+            for (int y = 0; y < 64; y++)
+            {
+                compressor.WriteByte(0);
+                for (int x = 0; x < 64; x++)
+                {
+                    compressor.Write([(byte)(x * 4), (byte)(y * 4), 100, (byte)(x < 32 ? 0 : 255)]);
+                }
+            }
+        }
+
+        WriteChunk(png, "IDAT", compressed.ToArray());
+        WriteChunk(png, "IEND", []);
+        byte[] before = png.ToArray();
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] after = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Png, MetadataPolicy.Preserve,
+            CancellationToken.None, OptimizationPreset.SmallerFiles).Accepted);
+    }
+
+    [TestMethod]
     [DataRow("png", MagickFormat.Png)]
     [DataRow("jpg", MagickFormat.Jpeg)]
     public async Task ValidImagesPreservePixelsAndMetadata(string extension, MagickFormat format)
@@ -105,7 +306,9 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
-    public async Task SmallerVerifiedPngIsCommittedAtomically()
+    [DataRow(OptimizationPreset.Lossless)]
+    [DataRow(OptimizationPreset.SmallerFiles)]
+    public async Task SmallerVerifiedPngIsCommittedAtomically(OptimizationPreset preset)
     {
         string path = Path.Combine(directory, "uncompressed.png");
         using MemoryStream png = new();
@@ -138,11 +341,11 @@ public sealed class ImageOptimizationServiceTests
         WriteChunk(png, "IEND", []);
         byte[] before = png.ToArray();
         File.WriteAllBytes(path, before);
-        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None, preset: preset);
         Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
         Assert.IsTrue(result.ResultBytes < result.OriginalBytes);
         byte[] after = File.ReadAllBytes(path);
-        Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Png, MetadataPolicy.Preserve).Accepted);
+        Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Png, MetadataPolicy.Preserve, CancellationToken.None, preset).Accepted);
         Assert.HasCount(1, Directory.GetFiles(directory));
     }
 

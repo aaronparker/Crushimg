@@ -1,5 +1,6 @@
 using ImageOptimizer.Services;
 using ImageOptimizer.ViewModels;
+using ImageOptimizer.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -16,6 +17,7 @@ public sealed partial class MainPage : Page
 {
     private bool updatingToggle;
     private bool pickerOpen;
+    private bool confirmationOpen;
 
     public MainPageViewModel ViewModel { get; }
 
@@ -27,6 +29,7 @@ public sealed partial class MainPage : Page
     }
 
     public static bool HasText(string value) => !string.IsNullOrEmpty(value);
+    public static int PresetIndex(OptimizationPreset preset) => (int)preset;
     public static Visibility EmptyVisibility(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public void Submit(IEnumerable<string> paths)
@@ -263,21 +266,100 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void OnSaveAsNewToggled(object sender, RoutedEventArgs args)
+    private async void OnPresetChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (!IsLoaded || updatingToggle)
+        if (!IsLoaded || updatingToggle || confirmationOpen || PresetOptions.SelectedIndex is < 0 or > 2)
+        {
+            return;
+        }
+
+        OptimizationPreset requested = (OptimizationPreset)PresetOptions.SelectedIndex;
+        if (requested == ViewModel.Preset)
+        {
+            return;
+        }
+
+        updatingToggle = true;
+        PresetOptions.SelectedIndex = (int)ViewModel.Preset;
+        updatingToggle = false;
+        try
+        {
+            bool requiresConfirmation = ViewModel.RequiresLossyConfirmation(requested, ViewModel.SaveAsNewFile);
+            if (requiresConfirmation && !await ConfirmLossyReplacementAsync())
+            {
+                return;
+            }
+
+            ViewModel.SavePreset(requested, requiresConfirmation);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            updatingToggle = true;
+            PresetOptions.SelectedIndex = -1;
+            PresetOptions.SelectedIndex = (int)ViewModel.Preset;
+            updatingToggle = false;
+        }
+    }
+
+    private async Task<bool> ConfirmLossyReplacementAsync()
+    {
+        confirmationOpen = true;
+        PresetOptions.IsEnabled = false;
+        SaveAsNewToggle.IsEnabled = false;
+        try
+        {
+            ContentDialog dialog = new()
+            {
+                XamlRoot = XamlRoot,
+                Title = Strings.Get("LossyConfirmTitle"),
+                Content = Strings.Get("LossyConfirmMessage"),
+                PrimaryButtonText = Strings.Get("LossyConfirmButton"),
+                CloseButtonText = Strings.Get("CancelButton"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        finally
+        {
+            PresetOptions.IsEnabled = true;
+            SaveAsNewToggle.IsEnabled = true;
+            confirmationOpen = false;
+        }
+    }
+
+    private async void OnSaveAsNewToggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle || confirmationOpen)
         {
             return;
         }
 
         try
         {
-            ViewModel.SaveOutputOptions(SaveAsNewToggle.IsOn, ViewModel.FilenameTemplate);
+            bool requested = SaveAsNewToggle.IsOn;
+            updatingToggle = true;
+            SaveAsNewToggle.IsOn = ViewModel.SaveAsNewFile;
+            updatingToggle = false;
+            bool requiresConfirmation = ViewModel.RequiresLossyConfirmation(ViewModel.Preset, requested);
+            if (requiresConfirmation && !await ConfirmLossyReplacementAsync())
+            {
+                return;
+            }
+
+            ViewModel.SaveOutputOptions(requested, ViewModel.FilenameTemplate, requiresConfirmation);
         }
         catch (Exception exception)
         {
             ViewModel.ReportError(exception);
+        }
+        finally
+        {
             updatingToggle = true;
+            SaveAsNewToggle.IsOn = !ViewModel.SaveAsNewFile;
             SaveAsNewToggle.IsOn = ViewModel.SaveAsNewFile;
             updatingToggle = false;
         }

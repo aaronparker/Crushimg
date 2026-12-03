@@ -62,7 +62,7 @@ try {
     $windows = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json)
     $main = $windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' } | Select-Object -First 1
     if (-not $main) { throw 'No real application window; UI tests cannot pass.' }
-    if ($main.title -ne 'Image Trimmer') { throw "Unexpected window title: $($main.title)" }
+    if ($main.title -ne 'Image Trim') { throw "Unexpected window title: $($main.title)" }
     $script:hwnd = [string]$main.hwnd
     $fixture = Join-Path $ArtifactDirectory 'ui-fixture.png'
     Add-Type -TypeDefinition @'
@@ -139,13 +139,14 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'About tab contains application and safety details' {
         Invoke-Ui @('invoke', 'AboutNavigation')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-        foreach ($label in @('About', 'Image Trimmer', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified lossless, strictly smaller images')) {
+        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         Save-Screenshot '03-about.png'
     }
     Test-Ui 'Settings in the same window and default metadata preservation' {
         Invoke-Ui @('invoke', 'SettingsItem')
+        Invoke-Ui @('invoke', 'MetadataSection', '--action', 'expand')
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'Off', '-t', '3000')
         Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-on')
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
@@ -157,6 +158,30 @@ public static class ImageOptimizerUiFixture
         Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
         Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-off')
         Save-Screenshot '02-settings.png'
+    }
+    Test-Ui 'Lossy replacement requires confirmation in either order' {
+        Invoke-Ui @('invoke', 'OptimizationSection', '--action', 'expand')
+        Invoke-Ui @('invoke', 'OutputSection', '--action', 'expand')
+        Invoke-Ui @('invoke', 'PresetLossless', '--action', 'select')
+        Invoke-Ui @('invoke', 'SaveAsNewToggle', '--action', 'toggle-off')
+        Invoke-Ui @('invoke', 'PresetHighQuality', '--action', 'select')
+        Invoke-Ui @('wait-for', 'PrimaryButton', '-t', '3000')
+        Invoke-Ui @('invoke', 'CloseButton', '--type', 'Button')
+        Invoke-Ui @('wait-for', 'PresetLossless', '-p', 'IsSelected', '--value', 'True', '-t', '3000')
+        $lossless = Invoke-Ui @('get-property', 'PresetLossless', '--json') | ConvertFrom-Json
+        if ($lossless.properties.IsSelected -ne 'True') { throw 'Cancel did not retain the lossless preset.' }
+
+        Invoke-Ui @('invoke', 'SaveAsNewToggle', '--action', 'toggle-on')
+        Invoke-Ui @('invoke', 'PresetHighQuality', '--action', 'select')
+        Invoke-Ui @('invoke', 'SaveAsNewToggle', '--action', 'toggle')
+        Invoke-Ui @('wait-for', 'PrimaryButton', '-t', '3000')
+        Invoke-Ui @('invoke', 'CloseButton', '--type', 'Button')
+        Invoke-Ui @('wait-for', 'SaveAsNewToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'PresetLossless', '--action', 'select')
+        Invoke-Ui @('invoke', 'SaveAsNewToggle', '--action', 'toggle-off')
+        Invoke-Ui @('invoke', 'OptimizationSection', '--action', 'collapse')
+        Invoke-Ui @('invoke', 'OptimizationSection', '--action', 'expand')
+        Invoke-Ui @('wait-for', 'PresetLossless', '-p', 'IsSelected', '--value', 'True', '-t', '3000')
     }
     Test-Ui 'Picker submits immediately and reports sizes' {
         Invoke-Ui @('invoke', 'FilesNavigation')

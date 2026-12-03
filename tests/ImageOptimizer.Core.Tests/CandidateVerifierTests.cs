@@ -12,6 +12,35 @@ namespace ImageOptimizer.Core.Tests;
 public sealed class CandidateVerifierTests
 {
     [TestMethod]
+    [DataRow(4001, 4000, true)]
+    [DataRow(8000, 5000, true)]
+    [DataRow(8001, 5000, false)]
+    public void DimensionInspectionEnforcesRevisedPixelLimit(int width, int height, bool accepted)
+    {
+        byte[] source = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xff, 0xff]);
+        byte[] header = source.AsSpan(16, 13).ToArray();
+        BinaryPrimitives.WriteUInt32BigEndian(header, (uint)width);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), (uint)height);
+        using MemoryStream png = new();
+        png.Write(source.AsSpan(0, 8));
+        WriteChunk(png, "IHDR", header);
+        png.Write(source.AsSpan(33));
+
+        using MemoryStream webp = new();
+        webp.Write("RIFF"u8);
+        webp.Write(new byte[] { 18, 0, 0, 0 });
+        webp.Write("WEBPVP8L"u8);
+        webp.Write(new byte[] { 5, 0, 0, 0, 0x2f });
+        Span<byte> dimensions = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(dimensions, (uint)(width - 1) | ((uint)(height - 1) << 14));
+        webp.Write(dimensions);
+        webp.WriteByte(0);
+
+        Assert.AreEqual(accepted, CandidateVerifier.TryGetDimensions(png.ToArray(), ImageFormat.Png, out _, out _));
+        Assert.AreEqual(accepted, CandidateVerifier.TryGetDimensions(webp.ToArray(), ImageFormat.WebP, out _, out _));
+    }
+
+    [TestMethod]
     public void SixteenBitTransparentRgbChangesAreRejected()
     {
         byte[] original = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x00, 0x00]);
@@ -28,6 +57,33 @@ public sealed class CandidateVerifierTests
         AssertAccepted(original, original, ImageFormat.Png);
         AssertRejected(original, changed, ImageFormat.Png);
         Assert.IsFalse(CandidateVerifier.Verify(original, changed, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
+    }
+
+    [TestMethod]
+    public void LossyVerificationAllowsColorChangesButRejectsAlphaAndMetadataChanges()
+    {
+        byte[] original = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x80, 0x00], "Comment\0same");
+        byte[] color = Png16([0x22, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x80, 0x00], "Comment\0same");
+        byte[] alpha = Png16([0x22, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x70, 0x00], "Comment\0same");
+        byte[] metadata = Png16([0x22, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0x80, 0x00], "Comment\0other");
+        CandidateVerificationResult Verify(byte[] candidate) => CandidateVerifier.Verify(
+            original, candidate, ImageFormat.Png, MetadataPolicy.Preserve, CancellationToken.None, OptimizationPreset.HighQuality);
+        Assert.IsTrue(Verify(color).Accepted);
+        Assert.IsFalse(Verify(alpha).Accepted);
+        Assert.IsFalse(Verify(metadata).Accepted);
+    }
+
+    [TestMethod]
+    public void LossyPngRejectsSignificantBitsMetadata()
+    {
+        byte[] source = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xff, 0xff]);
+        using MemoryStream output = new();
+        output.Write(source.AsSpan(0, 33));
+        WriteChunk(output, "sBIT", [16, 16, 16, 16]);
+        output.Write(source.AsSpan(33));
+        byte[] image = output.ToArray();
+        Assert.IsFalse(CandidateVerifier.Verify(image, image, ImageFormat.Png, MetadataPolicy.Preserve,
+            CancellationToken.None, OptimizationPreset.HighQuality).Accepted);
     }
 
     [TestMethod]

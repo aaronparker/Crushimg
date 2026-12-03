@@ -10,12 +10,10 @@ using Microsoft.Win32.SafeHandles;
 namespace ImageOptimizer.Core;
 
 /// <summary>
-/// Optimizes images only when exact preservation and atomic publication can be verified.
+/// Optimizes images only when the selected preservation policy and atomic publication can be verified.
 /// </summary>
 public sealed class ImageOptimizationService : IImageOptimizationService
 {
-    private const int MaxInputBytes = 32 * 1024 * 1024;
-    private const long MaxPixels = 16_000_000;
     private static readonly ResourceManager Messages = new("ImageOptimizer.Core.Messages", typeof(ImageOptimizationService).Assembly);
     private readonly Action? snapshotCaptured;
 
@@ -29,12 +27,13 @@ public sealed class ImageOptimizationService : IImageOptimizationService
     }
 
     public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken,
-        OutputOptions? outputOptions = null)
+        OutputOptions? outputOptions = null, OptimizationPreset preset = OptimizationPreset.Lossless)
     {
-        return Task.Run(() => Optimize(path, metadataPolicy, cancellationToken, outputOptions ?? OutputOptions.Default), CancellationToken.None);
+        return Task.Run(() => Optimize(path, metadataPolicy, cancellationToken, outputOptions ?? OutputOptions.Default, preset), CancellationToken.None);
     }
 
-    private OptimizationResult Optimize(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OutputOptions outputOptions)
+    private OptimizationResult Optimize(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OutputOptions outputOptions,
+        OptimizationPreset preset)
     {
         long length = 0;
         try
@@ -45,6 +44,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             if (metadataPolicy is not MetadataPolicy.Preserve and not MetadataPolicy.RemoveNonessential)
             {
                 return Result(OptimizationStatus.Unsupported, length, "Policy");
+            }
+
+            if (!Enum.IsDefined(preset))
+            {
+                return Result(OptimizationStatus.Unsupported, length, "Preset");
             }
 
             if (outputOptions.SaveAsNewFile && !OutputOptions.IsValidTemplate(outputOptions.FilenameTemplate))
@@ -94,7 +98,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                 return Result(OptimizationStatus.ChangedExternally, length, "Changed");
             }
 
-            if (length <= 0 || length > MaxInputBytes)
+            if (length <= 0 || length > ImageSizeLimits.MaxBytes)
             {
                 return Result(OptimizationStatus.Unsupported, length, "Limit");
             }
@@ -137,7 +141,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                 return Result(OptimizationStatus.Unsupported, length, "Animated");
             }
 
-            if (width == 0 || height == 0 || (long)width * height > MaxPixels)
+            if (width == 0 || height == 0 || (long)width * height > ImageSizeLimits.MaxPixels)
             {
                 return Result(OptimizationStatus.Unsupported, length, "Limit");
             }
@@ -168,7 +172,49 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                if (webp)
+                if (preset != OptimizationPreset.Lossless)
+                {
+                    uint quality = preset == OptimizationPreset.HighQuality ? 90u : 75u;
+                    if (webp)
+                    {
+                        image.Quality = quality;
+                        candidate = image.ToByteArray(new WebPWriteDefines { Lossless = false, Exact = true, AlphaQuality = 100, Method = 6 });
+                    }
+                    else if (png)
+                    {
+                        if (!PngCandidate.SupportsLossyEncoding(encodingInput))
+                        {
+                            return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+                        }
+
+                        image.Quantize(new QuantizeSettings { Colors = preset == OptimizationPreset.HighQuality ? 256u : 128u });
+                        byte[]? sameStructure = EncodePngWithOriginalColorType(image, encodingInput);
+                        byte[]? restored = sameStructure is null ? null : PngCandidate.RestoreOriginalChunks(encodingInput, sameStructure);
+                        if (restored is null)
+                        {
+                            byte[] encoded = image.ToByteArray(new PngWriteDefines { ColorType = ColorType.Palette });
+                            restored = PngCandidate.RestoreMetadataForPalette(encodingInput, encoded);
+                        }
+                        if (restored is null)
+                        {
+                            return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+                        }
+
+                        candidate = restored;
+                    }
+                    else
+                    {
+                        using MemoryStream output = new();
+                        output.Write(encodingInput);
+                        output.Position = 0;
+                        if (!new ImageMagick.ImageOptimizers.JpegOptimizer().Compress(output, quality))
+                        {
+                            return Result(OptimizationStatus.NotSmaller, length, "NotSmallerLossy");
+                        }
+                        candidate = output.ToArray();
+                    }
+                }
+                else if (webp)
                 {
                     image.Quality = 100;
                     candidate = image.ToByteArray(new WebPWriteDefines { Lossless = true, Exact = true, Method = 6 });
@@ -217,11 +263,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
 
             if (candidate.Length >= length)
             {
-                return Result(OptimizationStatus.NotSmaller, length, "NotSmaller");
+                return Result(OptimizationStatus.NotSmaller, length, preset == OptimizationPreset.Lossless ? "NotSmaller" : "NotSmallerLossy");
             }
 
-            CandidateVerificationResult verification = CandidateVerifier.Verify(data, candidate, imageFormat, metadataPolicy, cancellationToken);
-            if (!verification.Accepted && metadataPolicy == MetadataPolicy.RemoveNonessential &&
+            CandidateVerificationResult verification = CandidateVerifier.Verify(data, candidate, imageFormat, metadataPolicy, cancellationToken, preset);
+            if (!verification.Accepted && preset == OptimizationPreset.Lossless && metadataPolicy == MetadataPolicy.RemoveNonessential &&
                 !candidate.AsSpan().SequenceEqual(encodingInput))
             {
                 candidate = encodingInput;
@@ -236,11 +282,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             cancellationToken.ThrowIfCancellationRequested();
             if (outputOptions.SaveAsNewFile)
             {
-                return PublishNewFile(path, data, candidate, identity, metadataPolicy, outputOptions.FilenameTemplate, cancellationToken);
+                return PublishNewFile(path, data, candidate, identity, metadataPolicy, outputOptions.FilenameTemplate, cancellationToken, preset);
             }
 
             source.Dispose();
-            return Publish(path, data, candidate, identity, metadataPolicy, cancellationToken);
+            return Publish(path, data, candidate, identity, metadataPolicy, cancellationToken, preset);
         }
         catch (OperationCanceledException)
         {
@@ -297,7 +343,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
 
     private static OptimizationResult PublishNewFile(string path, byte[] original, byte[] candidate,
         TransactionalFileCommit.FileIdentity originalIdentity,
-        MetadataPolicy policy, string template, CancellationToken cancellationToken)
+        MetadataPolicy policy, string template, CancellationToken cancellationToken, OptimizationPreset preset)
     {
         string directory = Path.GetDirectoryName(path)!;
         string name = template.Replace("{name}", Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal);
@@ -313,7 +359,9 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             string destination = Path.Combine(directory, name + suffix + extension);
             if (temporary.TryPublish(destination))
             {
-                string message = policy == MetadataPolicy.RemoveNonessential ? "SavedNewRemoval" : "SavedNew";
+                string message = preset != OptimizationPreset.Lossless
+                    ? policy == MetadataPolicy.RemoveNonessential ? "SavedNewLossyRemoval" : "SavedNewLossy"
+                    : policy == MetadataPolicy.RemoveNonessential ? "SavedNewRemoval" : "SavedNew";
                 return new OptimizationResult(OptimizationStatus.Optimized, original.Length, candidate.Length,
                     string.Format(Messages.GetString(message)!, Path.GetFileName(destination)), destination, evidence);
             }
@@ -352,7 +400,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
     }
 
     private static OptimizationResult Publish(string path, byte[] original, byte[] candidate,
-        TransactionalFileCommit.FileIdentity identity, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+        TransactionalFileCommit.FileIdentity identity, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OptimizationPreset preset)
     {
         long length = original.Length;
         PrivateCandidateFile? temporary = null;
@@ -363,7 +411,9 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             temporary = PrivateCandidateFile.Create(directory, candidate);
             cancellationToken.ThrowIfCancellationRequested();
             TransactionalFileCommit.Commit(path, SHA256.HashData(original), temporary.Path, cancellationToken, identity);
-            string message = metadataPolicy == MetadataPolicy.RemoveNonessential ? "OptimizedRemoval" : "Optimized";
+            string message = preset != OptimizationPreset.Lossless
+                ? metadataPolicy == MetadataPolicy.RemoveNonessential ? "OptimizedLossyRemoval" : "OptimizedLossy"
+                : metadataPolicy == MetadataPolicy.RemoveNonessential ? "OptimizedRemoval" : "Optimized";
             result = new OptimizationResult(OptimizationStatus.Optimized, length, candidate.Length, Messages.GetString(message)!);
         }
         catch (TransactionalFileCommit.InputChangedException)

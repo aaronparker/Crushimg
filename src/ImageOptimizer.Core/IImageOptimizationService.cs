@@ -6,6 +6,13 @@ public enum MetadataPolicy
     RemoveNonessential
 }
 
+public enum OptimizationPreset
+{
+    Lossless,
+    HighQuality,
+    SmallerFiles
+}
+
 public enum OptimizationStatus
 {
     Optimized,
@@ -52,5 +59,6 @@ public interface IImageOptimizationService
         string path,
         MetadataPolicy metadataPolicy,
         CancellationToken cancellationToken,
-        OutputOptions? outputOptions = null);
+        OutputOptions? outputOptions = null,
+        OptimizationPreset preset = OptimizationPreset.Lossless);
 }

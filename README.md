@@ -1,6 +1,6 @@
-# Image Trimmer
+# Image Trim
 
-A single-window, .NET 10 / WinUI 3 utility for best-effort **strictly lossless** image optimization with Magick.NET. Drop PNG, JPEG or WebP files, choose **Open files**, or use File Explorer's **Open with > Image Trimmer**. Processing starts immediately and never changes the default image viewer.
+A single-window, .NET 10 / WinUI 3 utility for image optimization with Magick.NET. Optimization is strictly lossless by default; optional lossy presets trade image fidelity for potentially smaller files. Drop PNG, JPEG or WebP files, choose **Open files**, use File Explorer's **Open with > Image Trim**, or select one or more files and choose **Optimize with Image Trim** from the Windows 11 context menu. Processing starts immediately and never changes the default image viewer. After installing or updating the app, restart File Explorer or sign out and back in if the menu entry is missing.
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
 
@@ -19,31 +19,38 @@ Windows 11 x64 development execution, a native ARM64 packaged development launch
 
 The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. Optionally save a verified, smaller image as a new file beside the original instead of replacing it. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, which is retained automatically. Existing output names are never overwritten; a number is added instead. The saved settings are captured when each file is submitted, so changing them does not affect queued or active work. Results are not persisted.
 
+**Optimization level** defaults to Lossless. High quality and Smaller files are lossy: respectively, JPEG and WebP use quality 90 or 75, while PNG is quantized to at most 256 or 128 colors. PNG color reduction can visibly affect gradients and text; re-encoding an already lossy image can degrade it further. Quality settings do not guarantee visual fidelity or a smaller result. Alpha samples and required metadata must still be preserved or the image is skipped. Some PNG structures cannot be safely quantized and are skipped.
+
+Lossy replacement permanently changes the original without a backup. The app asks for confirmation before enabling the combination of lossy optimization and replacement, and remembers the confirmed setting. Select saving as a new file to retain the original.
+
 After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths; changed originals or optimized files are skipped. Windows recycling is path-based, so another process can still replace an original after the check. If Windows warns that an item cannot be recycled, cancel the operation.
 
 The dismissible message banner appears on Images and Settings. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
 
-Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 16 million pixels are left unchanged with an explanation.
+Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 40 million pixels are left unchanged with an explanation. Large images can require substantial memory during optimization and verification.
 
-Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary.
+Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
 
-Appearance follows Windows light/dark/contrast settings. The window prefers desktop Acrylic (an intentional exception to the usual transient-only Acrylic guidance), falls back to Mica when unavailable, and uses the system background in high contrast or without supported materials.
+Appearance follows Windows light/dark/contrast settings. The window uses Mica with a transparent navigation content background when supported and the system background in high contrast or when Mica is unavailable.
 
 Caption buttons follow the current app theme, using dark glyphs in light mode and light glyphs in dark mode. To check a running app's rendered caption colors, run `.\scripts\Test-CaptionColors.ps1 -AppPid <ProcessId> -Theme Light -ArtifactDirectory .\artifacts\caption-light` (or use `-Theme Dark` for an app already in dark mode). The check captures each caption button; it does not change Windows settings.
 
 ## Build and test
 
-Install the .NET 10 SDK, Windows development tools and [WinApp CLI](https://github.com/microsoft/WinAppCli) 0.8 or newer. Developer Mode is needed for development registration. The projects use pinned NuGet packages and do not require Visual Studio or the Native AOT toolchain for ordinary JIT builds.
+Install the .NET 10 SDK, Visual Studio Build Tools with **Desktop development with C++** (including the Windows 11 SDK 10.0.26100.0 and MSVC tools for the target architectures), and [WinApp CLI](https://github.com/microsoft/WinAppCli) 0.8 or newer. The native tools build the Explorer context-menu extension; the app itself uses ordinary .NET JIT builds. Developer Mode is needed for development registration.
 
-Do not launch the loose `ImageOptimizer.exe` from a `bin` folder. Settings require MSIX package identity; for development, use `winapp run`, and for normal use install the MSIX bundle and launch **Image Trimmer** from Start or File Explorer's **Open with** menu.
+Do not launch the loose `ImageOptimizer.exe` from a `bin` folder. Settings require MSIX package identity; for development, use `winapp run`, and for normal use install the MSIX bundle and launch **Image Trim** from Start or File Explorer's **Open with** menu.
 
 ```powershell
 dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=x64
 dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=ARM64 -r win-arm64
 dotnet test .\tests\ImageOptimizer.Core.Tests\ImageOptimizer.Core.Tests.csproj
 dotnet test .\tests\ImageOptimizer.App.Tests\ImageOptimizer.App.Tests.csproj
+.\scripts\Test-ShellIcon.ps1 -ExtensionPath .\src\ImageOptimizer\obj\ShellExtension\ARM64\Debug\ImageOptimizer.ShellExtension.dll
 winapp run .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --devtools off --detach --json
 ```
+
+Run the shell icon check with a DLL matching the architecture of the PowerShell process.
 
 Use the returned process ID and AUMID for the local UI checks, on an unlocked test desktop:
 
@@ -51,7 +58,7 @@ Use the returned process ID and AUMID for the local UI checks, on an unlocked te
 .\scripts\Test-Ui.ps1 -AppPid <ProcessId> -Aumid '<AUMID>' -ArtifactDirectory .\artifacts\ui
 ```
 
-The UI script exercises real navigation, settings, successful lossless PNG optimization through the file picker, file selection and context actions, missing-file errors, Open With activation, duplicate suppression, clearing and accessible names. It opens File Explorer and the default image viewer, so run it on a test desktop. Its generated, deliberately uncompressed fixture is not a representative savings benchmark. Inspect its JSON report and screenshots. Manual release checks must also cover drag/drop from Explorer, keyboard-only navigation, narrow windows, Windows light/dark/contrast transitions, closing during a large native optimization, native ARM64 and Server 2025 Desktop Experience.
+The UI script exercises real navigation, settings and lossy-replacement confirmation, successful lossless PNG optimization through the file picker, file selection and context actions, missing-file errors, Open With activation, duplicate suppression, clearing and accessible names. It opens File Explorer and the default image viewer, so run it on a test desktop. Its generated, deliberately uncompressed fixture is not a representative savings benchmark. Inspect its JSON report and screenshots. Manual release checks must also cover drag/drop from Explorer, keyboard-only navigation, narrow windows, Windows light/dark/contrast transitions, closing during a large native optimization, native ARM64 and Server 2025 Desktop Experience.
 
 ## Direct MSIX distribution
 

@@ -29,13 +29,16 @@ public sealed class SubmissionQueueTests
         model.Submit([first, first.ToUpperInvariant()]);
         model.SaveMetadataPolicy(true);
         model.SaveOutputOptions(true, "{name}-small");
+        model.SavePreset(OptimizationPreset.HighQuality);
         model.Submit([second]);
         model.SaveMetadataPolicy(false);
+        model.SavePreset(OptimizationPreset.Lossless);
         model.SaveOutputOptions(false, OutputOptions.DefaultTemplate);
 
         Assert.HasCount(2, model.Submissions);
         Assert.HasCount(1, optimizer.Calls);
         Assert.AreEqual(MetadataPolicy.Preserve, optimizer.Calls[0].Policy);
+        Assert.AreEqual(OptimizationPreset.Lossless, optimizer.Calls[0].Preset);
         model.ClearCompleted();
         Assert.HasCount(2, model.Submissions);
 
@@ -43,6 +46,7 @@ public sealed class SubmissionQueueTests
         await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.AreEqual(MetadataPolicy.RemoveNonessential, optimizer.Calls[1].Policy);
         Assert.AreEqual(new OutputOptions(true, "{name}-small"), optimizer.Calls[1].Output);
+        Assert.AreEqual(OptimizationPreset.HighQuality, optimizer.Calls[1].Preset);
         model.ClearCompleted();
         Assert.HasCount(1, model.Submissions);
         Assert.AreEqual(second, model.Submissions[0].Path);
@@ -122,6 +126,37 @@ public sealed class SubmissionQueueTests
     }
 
     [TestMethod]
+    public void LossyReplacementMustBeConfirmedInEitherOrder()
+    {
+        MemorySettings settings = new();
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        Assert.IsTrue(model.RequiresLossyConfirmation(OptimizationPreset.HighQuality, false));
+        Assert.ThrowsExactly<InvalidOperationException>(() => model.SavePreset(OptimizationPreset.HighQuality));
+        Assert.AreEqual(OptimizationPreset.Lossless, settings.Preset);
+        model.SavePreset(OptimizationPreset.HighQuality, confirmed: true);
+        Assert.AreEqual(OptimizationPreset.HighQuality, settings.Preset);
+        model.SaveOutputOptions(true, OutputOptions.DefaultTemplate);
+        Assert.ThrowsExactly<InvalidOperationException>(() => model.SaveOutputOptions(false, OutputOptions.DefaultTemplate));
+        Assert.IsTrue(settings.Output.SaveAsNewFile);
+        model.SaveOutputOptions(false, OutputOptions.DefaultTemplate, confirmed: true);
+        Assert.IsFalse(settings.Output.SaveAsNewFile);
+        model.SavePreset(OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationPreset.SmallerFiles, settings.Preset);
+        settings.FailSave = true;
+        Assert.ThrowsExactly<IOException>(() => model.SavePreset(OptimizationPreset.HighQuality));
+        Assert.AreEqual(OptimizationPreset.SmallerFiles, model.Preset);
+    }
+
+    [TestMethod]
+    public void InvalidOutputSettingsCannotActivateSavedLossyReplacement()
+    {
+        MemorySettings settings = new() { Preset = OptimizationPreset.HighQuality, FailLoadOutput = true };
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        Assert.AreEqual(OptimizationPreset.Lossless, model.Preset);
+        StringAssert.Contains(model.Error, "Cannot load output");
+    }
+
+    [TestMethod]
     public async Task RecycleActionOnlyProcessesSuccessfulNewFilesAfterQueueFinishes()
     {
         ControlledOptimizer optimizer = new();
@@ -181,6 +216,7 @@ public sealed class SubmissionQueueTests
         "ProcessingFormat" => "Processing {0}",
         "ErrorFormat" => "Error: {0}",
         "RecycleFailed" => "Could not recycle: {0}",
+        "PresetResultFormat" => "{0}: {1}",
         _ => key
     };
 
@@ -188,9 +224,22 @@ public sealed class SubmissionQueueTests
     {
         public MetadataPolicy Policy { get; set; }
         public bool FailSave { get; set; }
+        public bool FailLoadOutput { get; set; }
         public OutputOptions Output { get; set; } = OutputOptions.Default;
+        public OptimizationPreset Preset { get; set; }
+        public OptimizationPreset LoadPreset() => Preset;
+        public void SavePreset(OptimizationPreset preset)
+        {
+            if (FailSave)
+            {
+                throw new IOException("Cannot save settings");
+            }
+            Preset = preset;
+        }
         public MetadataPolicy Load() => Policy;
-        public OutputOptions LoadOutputOptions() => Output;
+        public WindowPlacement? LoadWindowPlacement() => null;
+        public void SaveWindowPlacement(WindowPlacement placement) { }
+        public OutputOptions LoadOutputOptions() => FailLoadOutput ? throw new IOException("Cannot load output") : Output;
         public void SaveOutputOptions(OutputOptions options)
         {
             if (FailSave)
@@ -212,12 +261,13 @@ public sealed class SubmissionQueueTests
     private sealed class ControlledOptimizer : IImageOptimizationService
     {
         private readonly Queue<TaskCompletionSource<OptimizationResult>> completions = new();
-        public List<(string Path, MetadataPolicy Policy, CancellationToken Token, OutputOptions? Output)> Calls { get; } = [];
+        public List<(string Path, MetadataPolicy Policy, CancellationToken Token, OutputOptions? Output, OptimizationPreset Preset)> Calls { get; } = [];
         public TaskCompletionSource SecondStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OutputOptions? outputOptions = null)
+        public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OutputOptions? outputOptions = null,
+            OptimizationPreset preset = OptimizationPreset.Lossless)
         {
-            Calls.Add((path, metadataPolicy, cancellationToken, outputOptions));
+            Calls.Add((path, metadataPolicy, cancellationToken, outputOptions, preset));
             TaskCompletionSource<OptimizationResult> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
             completions.Enqueue(completion);
             if (Calls.Count == 2)

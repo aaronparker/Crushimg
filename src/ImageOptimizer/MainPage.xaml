@@ -10,6 +10,21 @@
                         SelectionChanged="OnNavigationChanged" IsSettingsVisible="True"
                         IsEnabled="{x:Bind ViewModel.IsAccepting, Mode=OneWay}"
                         AutomationProperties.AutomationId="Navigation" x:Uid="Navigation">
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="HighContrast">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="FilesNavigation" x:Uid="FilesNavigation" Icon="Pictures"
                                     AutomationProperties.AutomationId="FilesNavigation" />
@@ -123,26 +138,51 @@
                     </Grid>
                 </Grid>
                 <ScrollViewer x:Name="SettingsPanel" Grid.Row="0" Visibility="Collapsed"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+                              HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="16" Width="{Binding ActualWidth, ElementName=SettingsPanel}"
+                                MaxWidth="720" HorizontalAlignment="Left">
                         <TextBlock x:Uid="SettingsHeading" Style="{ThemeResource TitleTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level1" />
                         <InfoBar Severity="Error" IsClosable="True" Closed="OnErrorClosed"
                                  IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
                                  Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
-                        <ToggleSwitch x:Name="MetadataToggle" x:Uid="MetadataToggle"
-                                      IsOn="{x:Bind ViewModel.RemoveMetadata, Mode=OneWay}" Toggled="OnMetadataToggled"
-                                      AutomationProperties.AutomationId="MetadataToggle" />
-                        <TextBlock x:Uid="MetadataHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-                        <ToggleSwitch x:Name="SaveAsNewToggle" x:Uid="SaveAsNewToggle"
-                                      IsOn="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}" Toggled="OnSaveAsNewToggled"
-                                      AutomationProperties.AutomationId="SaveAsNewToggle" />
-                        <TextBox x:Name="FilenameTemplateBox" x:Uid="FilenameTemplateBox"
-                                 Text="{x:Bind ViewModel.FilenameTemplate, Mode=OneWay}"
-                                 IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
-                                 LostFocus="OnFilenameTemplateLostFocus"
-                                 AutomationProperties.AutomationId="FilenameTemplateBox" />
-                        <TextBlock x:Uid="FilenameTemplateHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+                        <Expander x:Uid="OptimizationSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.AutomationId="OptimizationSection">
+                            <StackPanel Spacing="16" Padding="0,8,0,0">
+                                <RadioButtons x:Name="PresetOptions" x:Uid="PresetOptions"
+                                              SelectedIndex="{x:Bind local:MainPage.PresetIndex(ViewModel.Preset), Mode=OneWay}"
+                                              SelectionChanged="OnPresetChanged"
+                                              AutomationProperties.AutomationId="PresetOptions">
+                                    <RadioButton x:Uid="PresetLossless" AutomationProperties.AutomationId="PresetLossless" />
+                                    <RadioButton x:Uid="PresetHighQuality" AutomationProperties.AutomationId="PresetHighQuality" />
+                                    <RadioButton x:Uid="PresetSmallerFiles" AutomationProperties.AutomationId="PresetSmallerFiles" />
+                                </RadioButtons>
+                                <TextBlock x:Uid="PresetHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+                            </StackPanel>
+                        </Expander>
+                        <Expander x:Uid="MetadataSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.AutomationId="MetadataSection">
+                            <StackPanel Spacing="16" Padding="0,8,0,0">
+                                <ToggleSwitch x:Name="MetadataToggle" x:Uid="MetadataToggle"
+                                              IsOn="{x:Bind ViewModel.RemoveMetadata, Mode=OneWay}" Toggled="OnMetadataToggled"
+                                              AutomationProperties.AutomationId="MetadataToggle" />
+                                <TextBlock x:Uid="MetadataHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+                            </StackPanel>
+                        </Expander>
+                        <Expander x:Uid="OutputSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  AutomationProperties.AutomationId="OutputSection">
+                            <StackPanel Spacing="16" Padding="0,8,0,0">
+                                <ToggleSwitch x:Name="SaveAsNewToggle" x:Uid="SaveAsNewToggle"
+                                              IsOn="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}" Toggled="OnSaveAsNewToggled"
+                                              AutomationProperties.AutomationId="SaveAsNewToggle" />
+                                <TextBox x:Name="FilenameTemplateBox" x:Uid="FilenameTemplateBox"
+                                         Text="{x:Bind ViewModel.FilenameTemplate, Mode=OneWay}"
+                                         IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
+                                         LostFocus="OnFilenameTemplateLostFocus"
+                                         AutomationProperties.AutomationId="FilenameTemplateBox" />
+                                <TextBlock x:Uid="FilenameTemplateHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+                            </StackPanel>
+                        </Expander>
                     </StackPanel>
                 </ScrollViewer>
                 <ScrollViewer x:Name="AboutPanel" Grid.Row="0" Visibility="Collapsed"
