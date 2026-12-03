@@ -3,6 +3,7 @@
     x:Class="ImageOptimizer.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:local="using:ImageOptimizer"
     xmlns:vm="using:ImageOptimizer.ViewModels">
     <Grid AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
@@ -28,12 +29,6 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="FilesNavigation" x:Uid="FilesNavigation" Icon="Pictures"
                                     AutomationProperties.AutomationId="FilesNavigation" />
-                <NavigationViewItem x:Name="AboutNavigation" x:Uid="AboutNavigation"
-                                    AutomationProperties.AutomationId="AboutNavigation">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE946;" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
             </NavigationView.MenuItems>
             <Grid Padding="24,12,24,24" RowSpacing="12">
                 <Grid.RowDefinitions>
@@ -139,65 +134,93 @@
                 </Grid>
                 <ScrollViewer x:Name="SettingsPanel" Grid.Row="0" Visibility="Collapsed"
                               HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                    <StackPanel Spacing="16" Width="{Binding ActualWidth, ElementName=SettingsPanel}"
-                                MaxWidth="720" HorizontalAlignment="Left">
-                        <TextBlock x:Uid="SettingsHeading" Style="{ThemeResource TitleTextBlockStyle}"
+                    <ScrollViewer.Resources>
+                        <x:Double x:Key="SettingsCardSpacing">4</x:Double>
+                    </ScrollViewer.Resources>
+                    <StackPanel Spacing="{StaticResource SettingsCardSpacing}"
+                                Width="{Binding ActualWidth, ElementName=SettingsPanel}"
+                                MaxWidth="1000" HorizontalAlignment="Left">
+                        <TextBlock x:Uid="SettingsHeading" Margin="0,0,0,12"
+                                   Style="{ThemeResource TitleTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level1" />
                         <InfoBar Severity="Error" IsClosable="True" Closed="OnErrorClosed"
                                  IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
                                  Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
-                        <Expander x:Uid="OptimizationSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                  AutomationProperties.AutomationId="OptimizationSection">
-                            <StackPanel Spacing="16" Padding="0,8,0,0">
-                                <RadioButtons x:Name="PresetOptions" x:Uid="PresetOptions"
-                                              SelectedIndex="{x:Bind local:MainPage.PresetIndex(ViewModel.Preset), Mode=OneWay}"
-                                              SelectionChanged="OnPresetChanged"
-                                              AutomationProperties.AutomationId="PresetOptions">
-                                    <RadioButton x:Uid="PresetLossless" AutomationProperties.AutomationId="PresetLossless" />
-                                    <RadioButton x:Uid="PresetHighQuality" AutomationProperties.AutomationId="PresetHighQuality" />
-                                    <RadioButton x:Uid="PresetSmallerFiles" AutomationProperties.AutomationId="PresetSmallerFiles" />
-                                </RadioButtons>
-                                <TextBlock x:Uid="PresetHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-                            </StackPanel>
-                        </Expander>
-                        <Expander x:Uid="MetadataSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                  AutomationProperties.AutomationId="MetadataSection">
-                            <StackPanel Spacing="16" Padding="0,8,0,0">
-                                <ToggleSwitch x:Name="MetadataToggle" x:Uid="MetadataToggle"
-                                              IsOn="{x:Bind ViewModel.RemoveMetadata, Mode=OneWay}" Toggled="OnMetadataToggled"
-                                              AutomationProperties.AutomationId="MetadataToggle" />
-                                <TextBlock x:Uid="MetadataHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-                            </StackPanel>
-                        </Expander>
-                        <Expander x:Uid="OutputSection" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                  AutomationProperties.AutomationId="OutputSection">
-                            <StackPanel Spacing="16" Padding="0,8,0,0">
-                                <ToggleSwitch x:Name="SaveAsNewToggle" x:Uid="SaveAsNewToggle"
-                                              IsOn="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}" Toggled="OnSaveAsNewToggled"
-                                              AutomationProperties.AutomationId="SaveAsNewToggle" />
-                                <TextBox x:Name="FilenameTemplateBox" x:Uid="FilenameTemplateBox"
-                                         Text="{x:Bind ViewModel.FilenameTemplate, Mode=OneWay}"
-                                         IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
-                                         LostFocus="OnFilenameTemplateLostFocus"
-                                         AutomationProperties.AutomationId="FilenameTemplateBox" />
-                                <TextBlock x:Uid="FilenameTemplateHelp" TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-                            </StackPanel>
-                        </Expander>
-                    </StackPanel>
-                </ScrollViewer>
-                <ScrollViewer x:Name="AboutPanel" Grid.Row="0" Visibility="Collapsed"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
-                        <TextBlock x:Uid="AboutHeading" Style="{ThemeResource TitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level1" />
-                        <TextBlock x:Uid="AboutName" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Uid="AboutDetails" TextWrapping="Wrap"
-                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                        <TextBlock x:Uid="AboutVersion" TextWrapping="Wrap"
-                                   Style="{ThemeResource CaptionTextBlockStyle}" />
-                        <TextBlock x:Uid="AboutSafety" TextWrapping="Wrap"
-                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                        <controls:SettingsExpander x:Uid="OptimizationSection"
+                                                   AutomationProperties.AutomationId="OptimizationSection">
+                            <controls:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE8B9;"
+                                          FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                            </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard ContentAlignment="Left"
+                                                       HorizontalContentAlignment="Stretch">
+                                    <StackPanel Spacing="16">
+                                        <RadioButtons x:Name="PresetOptions" x:Uid="PresetOptions"
+                                                      SelectedIndex="{x:Bind local:MainPage.PresetIndex(ViewModel.Preset), Mode=OneWay}"
+                                                      SelectionChanged="OnPresetChanged"
+                                                      AutomationProperties.AutomationId="PresetOptions">
+                                            <RadioButton x:Uid="PresetLossless" AutomationProperties.AutomationId="PresetLossless" />
+                                            <RadioButton x:Uid="PresetHighQuality" AutomationProperties.AutomationId="PresetHighQuality" />
+                                            <RadioButton x:Uid="PresetSmallerFiles" AutomationProperties.AutomationId="PresetSmallerFiles" />
+                                        </RadioButtons>
+                                        <TextBlock x:Uid="PresetHelp" TextWrapping="Wrap"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
+                        <controls:SettingsCard x:Uid="MetadataCard">
+                            <controls:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8EC;"
+                                          FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                            </controls:SettingsCard.HeaderIcon>
+                            <ToggleSwitch x:Name="MetadataToggle" x:Uid="MetadataToggle"
+                                          IsOn="{x:Bind ViewModel.RemoveMetadata, Mode=OneWay}"
+                                          Toggled="OnMetadataToggled"
+                                          AutomationProperties.AutomationId="MetadataToggle" />
+                        </controls:SettingsCard>
+                        <controls:SettingsExpander x:Uid="OutputSection"
+                                                   AutomationProperties.AutomationId="OutputSection">
+                            <controls:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE8E5;"
+                                          FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                            </controls:SettingsExpander.HeaderIcon>
+                            <ToggleSwitch x:Name="SaveAsNewToggle" x:Uid="SaveAsNewToggle"
+                                          IsOn="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
+                                          Toggled="OnSaveAsNewToggled"
+                                          AutomationProperties.AutomationId="SaveAsNewToggle" />
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard x:Uid="FilenameTemplateCard"
+                                                       ContentAlignment="Vertical"
+                                                       HorizontalContentAlignment="Stretch">
+                                    <TextBox x:Name="FilenameTemplateBox" x:Uid="FilenameTemplateBox"
+                                             Text="{x:Bind ViewModel.FilenameTemplate, Mode=OneWay}"
+                                             IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
+                                             LostFocus="OnFilenameTemplateLostFocus"
+                                             AutomationProperties.AutomationId="FilenameTemplateBox" />
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
+                        <controls:SettingsExpander x:Uid="AboutSection"
+                                                   AutomationProperties.AutomationId="AboutSection">
+                            <controls:SettingsExpander.HeaderIcon>
+                                <ImageIcon Source="ms-appx:///Assets/Square44x44Logo.scale-200.png" />
+                            </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard ContentAlignment="Left"
+                                                       HorizontalContentAlignment="Stretch">
+                                    <StackPanel Spacing="16">
+                                        <TextBlock x:Uid="AboutDetails" TextWrapping="Wrap"
+                                                   IsTextSelectionEnabled="True"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                        <TextBlock x:Uid="AboutSafety" TextWrapping="Wrap"
+                                                   IsTextSelectionEnabled="True"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                    </StackPanel>
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
                     </StackPanel>
                 </ScrollViewer>
                 <TextBlock Grid.Row="1" Text="{x:Bind ViewModel.Activity, Mode=OneWay}" TextWrapping="Wrap"
