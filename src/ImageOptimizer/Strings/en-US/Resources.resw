@@ -70,8 +70,6 @@
   <data name="FilenameTemplateBox.Header" xml:space="preserve"><value>Filename template</value></data>
   <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
   <data name="FilenameTemplateHelp.Text" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
-  <data name="AboutNavigation.Content" xml:space="preserve"><value>About</value></data>
-  <data name="AboutNavigation.AutomationProperties.Name" xml:space="preserve"><value>About</value></data>
   <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
   <data name="AboutName.Text" xml:space="preserve"><value>Image Trim</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>

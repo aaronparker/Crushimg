@@ -136,13 +136,14 @@ public static class ImageOptimizerUiFixture
         }
         Save-Screenshot '01-images.png'
     }
-    Test-Ui 'About tab contains application and safety details' {
-        Invoke-Ui @('invoke', 'AboutNavigation')
-        $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
+    Test-Ui 'Settings contains application and safety details' {
+        Invoke-Ui @('invoke', 'SettingsItem')
+        $tree = Invoke-Ui @('inspect', '--depth', '12', '--json') | Out-String
         foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
-        Save-Screenshot '03-about.png'
+        if ($tree.Contains('AboutNavigation')) { throw 'The separate About navigation item is still present.' }
+        Save-Screenshot '03-settings-about.png'
     }
     Test-Ui 'Settings in the same window and default metadata preservation' {
         Invoke-Ui @('invoke', 'SettingsItem')
@@ -252,15 +253,14 @@ public static class ImageOptimizerUiFixture
             Save-Screenshot '06-missing-file-error.png'
             Invoke-Ui @('invoke', 'SettingsItem')
             Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '3000')
-            Invoke-Ui @('invoke', 'AboutNavigation')
-            $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
-            if ($tree.Contains('Could not complete the operation:')) { throw 'The message banner appears on About.' }
             Invoke-Ui @('invoke', 'FilesNavigation')
             Invoke-Ui @('wait-for', 'Message', '--value', 'Could not complete the operation:', '--contains', '-t', '3000')
             Invoke-Ui @('invoke', 'CloseButton', '--root', 'ErrorBanner', '--type', 'Button')
             $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
             if ($tree.Contains('Could not complete the operation:')) { throw 'The banner did not dismiss.' }
-            Invoke-Ui @('invoke', 'AboutNavigation')
+            Invoke-Ui @('invoke', 'SettingsItem')
+            $tree = Invoke-Ui @('inspect', '--depth', '12', '--json') | Out-String
+            if ($tree.Contains('Could not complete the operation:')) { throw 'The dismissed message appeared in Settings.' }
             Invoke-Ui @('invoke', 'FilesNavigation')
             $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
             if ($tree.Contains('Could not complete the operation:')) { throw 'Navigation restored a dismissed message.' }
