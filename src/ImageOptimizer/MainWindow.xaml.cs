@@ -12,14 +12,17 @@ namespace ImageOptimizer;
 public sealed partial class MainWindow : Window
 {
     private readonly ThemeSettings accessibility;
+    private readonly ISettingsStore settings;
+    private WindowPlacement placement = null!;
     private bool closing;
     private bool safeToClose;
 
     public MainPage Page { get; }
 
-    public MainWindow(MainPage page)
+    public MainWindow(MainPage page, ISettingsStore settings)
     {
         Page = page;
+        this.settings = settings;
         InitializeComponent();
         accessibility = ThemeSettings.CreateForWindowId(AppWindow.Id);
         Title = Strings.Get("AppTitle");
@@ -28,12 +31,59 @@ public sealed partial class MainWindow : Window
         PageHost.Children.Add(page);
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(920 * scale), (int)(720 * scale)));
+        RestorePlacement();
+        AppWindow.Changed += OnWindowChanged;
         SetBackdrop();
         accessibility.Changed += OnHighContrastChanged;
         Root.ActualThemeChanged += OnActualThemeChanged;
         Root.Loaded += OnRootLoaded;
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
+    }
+
+    private void RestorePlacement()
+    {
+        try
+        {
+            WindowPlacement? saved = settings.LoadWindowPlacement();
+            if (saved is not null)
+            {
+                RectInt32 bounds = new(saved.X, saved.Y, saved.Width, saved.Height);
+                DisplayArea display = DisplayArea.GetFromRect(bounds, DisplayAreaFallback.Nearest);
+                AppWindow.MoveAndResize(saved.FitToWorkArea(display.WorkArea));
+            }
+
+            placement = CurrentPlacement(saved?.Maximized ?? false);
+            if (placement.Maximized && AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.Maximize();
+            }
+        }
+        catch (Exception exception)
+        {
+            placement = CurrentPlacement(false);
+            Page.ViewModel.ReportError(exception);
+        }
+    }
+
+    private WindowPlacement CurrentPlacement(bool maximized) => new(
+        AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height, maximized);
+
+    private void OnWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (sender.Presenter is not OverlappedPresenter presenter)
+        {
+            return;
+        }
+
+        if (presenter.State == OverlappedPresenterState.Restored)
+        {
+            placement = CurrentPlacement(false);
+        }
+        else if (presenter.State == OverlappedPresenterState.Maximized)
+        {
+            placement = placement with { Maximized = true };
+        }
     }
 
     private void SetBackdrop()
@@ -102,6 +152,7 @@ public sealed partial class MainWindow : Window
         closing = true;
         try
         {
+            settings.SaveWindowPlacement(placement);
             await Page.ViewModel.StopAsync();
             safeToClose = true;
             Close();
@@ -116,6 +167,7 @@ public sealed partial class MainWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         accessibility.Changed -= OnHighContrastChanged;
+        AppWindow.Changed -= OnWindowChanged;
         Root.ActualThemeChanged -= OnActualThemeChanged;
         Root.Loaded -= OnRootLoaded;
     }

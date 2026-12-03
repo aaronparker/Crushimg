@@ -190,6 +190,8 @@ public sealed class SubmissionQueueTests
         public bool FailSave { get; set; }
         public OutputOptions Output { get; set; } = OutputOptions.Default;
         public MetadataPolicy Load() => Policy;
+        public WindowPlacement? LoadWindowPlacement() => null;
+        public void SaveWindowPlacement(WindowPlacement placement) { }
         public OutputOptions LoadOutputOptions() => Output;
         public void SaveOutputOptions(OutputOptions options)
         {

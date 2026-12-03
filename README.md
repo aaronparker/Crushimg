@@ -25,7 +25,7 @@ The dismissible message banner appears on Images and Settings. Switching tabs ke
 
 Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 16 million pixels are left unchanged with an explanation.
 
-Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary.
+Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
 
 Appearance follows Windows light/dark/contrast settings. The window uses Mica with a transparent navigation content background when supported and the system background in high contrast or when Mica is unavailable.
 

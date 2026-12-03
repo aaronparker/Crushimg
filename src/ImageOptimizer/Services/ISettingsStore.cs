@@ -11,4 +11,8 @@ public interface ISettingsStore
     OutputOptions LoadOutputOptions();
 
     void SaveOutputOptions(OutputOptions options);
+
+    WindowPlacement? LoadWindowPlacement();
+
+    void SaveWindowPlacement(WindowPlacement placement);
 }

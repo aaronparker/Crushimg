@@ -56,6 +56,7 @@
   <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified lossless, strictly smaller images. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>
+  <data name="InvalidWindowPlacement" xml:space="preserve"><value>The saved window position or size is invalid.</value></data>
   <data name="InvalidTemplate" xml:space="preserve"><value>Use {name} exactly once and only valid filename characters in the template.</value></data>
   <data name="ErrorFormat" xml:space="preserve"><value>Could not complete the operation: {0}</value></data>
   <data name="PackageIdentityRequired" xml:space="preserve"><value>Launch the installed MSIX app from Start or Open With. For development, use winapp run instead of the loose executable in the bin folder.</value></data>
