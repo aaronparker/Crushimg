@@ -1,0 +1,200 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ImageOptimizer.Core;
+
+namespace ImageOptimizer.Services;
+
+public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
+{
+    public MetadataPolicy Load()
+    {
+        string? value = Read().MetadataPolicy;
+        if (value is null)
+        {
+            return MetadataPolicy.Preserve;
+        }
+
+        if (Enum.TryParse(value, out MetadataPolicy policy) && Enum.IsDefined(policy))
+        {
+            return policy;
+        }
+
+        throw new InvalidDataException(text("InvalidSettings"));
+    }
+
+    public void Save(MetadataPolicy policy)
+    {
+        if (!Enum.IsDefined(policy))
+        {
+            throw new ArgumentOutOfRangeException(nameof(policy));
+        }
+
+        FileSettings settings = Read();
+        settings.MetadataPolicy = policy.ToString();
+        Write(settings);
+    }
+
+    public OptimizationPreset LoadPreset()
+    {
+        string? value = Read().OptimizationPreset;
+        if (value is null)
+        {
+            return OptimizationPreset.Lossless;
+        }
+
+        if (Enum.TryParse(value, out OptimizationPreset preset) && Enum.IsDefined(preset))
+        {
+            return preset;
+        }
+
+        throw new InvalidDataException(text("InvalidPreset"));
+    }
+
+    public void SavePreset(OptimizationPreset preset)
+    {
+        if (!Enum.IsDefined(preset))
+        {
+            throw new ArgumentOutOfRangeException(nameof(preset));
+        }
+
+        FileSettings settings = Read();
+        settings.OptimizationPreset = preset.ToString();
+        Write(settings);
+    }
+
+    public OutputOptions LoadOutputOptions()
+    {
+        FileOutputOptions? value = Read().OutputOptions;
+        if (value is null)
+        {
+            return OutputOptions.Default;
+        }
+
+        if (value.SaveAsNewFile is bool saveAsNew && OutputOptions.IsValidTemplate(value.FilenameTemplate))
+        {
+            return new OutputOptions(saveAsNew, value.FilenameTemplate!);
+        }
+
+        throw new InvalidDataException(text("InvalidOutputSettings"));
+    }
+
+    public void SaveOutputOptions(OutputOptions options)
+    {
+        if (!OutputOptions.IsValidTemplate(options.FilenameTemplate))
+        {
+            throw new ArgumentException(text("InvalidTemplate"));
+        }
+
+        FileSettings settings = Read();
+        settings.OutputOptions = new FileOutputOptions
+        {
+            SaveAsNewFile = options.SaveAsNewFile,
+            FilenameTemplate = options.FilenameTemplate
+        };
+        Write(settings);
+    }
+
+    public WindowPlacement? LoadWindowPlacement()
+    {
+        FileWindowPlacement? value = Read().WindowPlacement;
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.X is int x && value.Y is int y && value.Width is int width &&
+            value.Height is int height && value.Maximized is bool maximized)
+        {
+            WindowPlacement placement = new(x, y, width, height, maximized);
+            if (placement.IsValid)
+            {
+                return placement;
+            }
+        }
+
+        throw new InvalidDataException(text("InvalidWindowPlacement"));
+    }
+
+    public void SaveWindowPlacement(WindowPlacement placement)
+    {
+        if (!placement.IsValid)
+        {
+            throw new ArgumentException(text("InvalidWindowPlacement"));
+        }
+
+        FileSettings settings = Read();
+        settings.WindowPlacement = new FileWindowPlacement
+        {
+            X = placement.X, Y = placement.Y, Width = placement.Width,
+            Height = placement.Height, Maximized = placement.Maximized
+        };
+        Write(settings);
+    }
+
+    private FileSettings Read()
+    {
+        try
+        {
+            using FileStream stream = File.OpenRead(path);
+            return JsonSerializer.Deserialize(stream, FileSettingsJsonContext.Default.FileSettings)
+                ?? throw new InvalidDataException(text("InvalidSettings"));
+        }
+        catch (FileNotFoundException)
+        {
+            return new FileSettings();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return new FileSettings();
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(text("InvalidSettings"), exception);
+        }
+    }
+
+    private void Write(FileSettings settings)
+    {
+        string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(directory);
+        string temporaryPath = Path.Combine(directory, $".settings-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (FileStream stream = new(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, settings, FileSettingsJsonContext.Default.FileSettings);
+            }
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+}
+
+internal sealed class FileSettings
+{
+    public string? MetadataPolicy { get; set; }
+    public string? OptimizationPreset { get; set; }
+    public FileOutputOptions? OutputOptions { get; set; }
+    public FileWindowPlacement? WindowPlacement { get; set; }
+}
+
+internal sealed class FileOutputOptions
+{
+    public bool? SaveAsNewFile { get; set; }
+    public string? FilenameTemplate { get; set; }
+}
+
+internal sealed class FileWindowPlacement
+{
+    public int? X { get; set; }
+    public int? Y { get; set; }
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+    public bool? Maximized { get; set; }
+}
+
+[JsonSerializable(typeof(FileSettings))]
+internal sealed partial class FileSettingsJsonContext : JsonSerializerContext;

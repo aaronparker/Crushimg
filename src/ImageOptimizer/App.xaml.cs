@@ -42,7 +42,13 @@ public partial class App : Application
             instance.Activated += OnActivated;
             ServiceProvider services = new ServiceCollection()
                 .AddSingleton<IImageOptimizationService, ImageOptimizationService>()
+#if UNPACKAGED
+                .AddSingleton<ISettingsStore>(_ => new FileSettingsStore(
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "Image Trim", "settings.json"), Strings.Get))
+#else
                 .AddSingleton<ISettingsStore, SettingsStore>()
+#endif
                 .AddSingleton(provider => new MainPageViewModel(
                     provider.GetRequiredService<IImageOptimizationService>(),
                     provider.GetRequiredService<ISettingsStore>(), Strings.Get))

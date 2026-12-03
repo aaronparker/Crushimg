@@ -41,7 +41,7 @@ Caption buttons follow the current app theme, using dark glyphs in light mode an
 
 Install the .NET 10 SDK, Visual Studio Build Tools with **Desktop development with C++** (including the Windows 11 SDK 10.0.26100.0 and MSVC tools for the target architectures), and [WinApp CLI](https://github.com/microsoft/WinAppCli) 0.8 or newer. The native tools build the Explorer context-menu extension; the app itself uses ordinary .NET JIT builds. Developer Mode is needed for development registration.
 
-Do not launch the loose `ImageOptimizer.exe` from a `bin` folder. Settings require MSIX package identity; for development, use `winapp run`, and for normal use install the MSIX bundle and launch **Image Trim** from Start or File Explorer's **Open with** menu.
+For packaged development, use `winapp run` instead of launching the loose executable from a `bin` folder. For normal packaged use, install the signed MSIX bundle and launch **Image Trim** from Start or File Explorer's **Open with** menu. Unpackaged builds are published separately as described below.
 
 ```powershell
 dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=x64
@@ -61,6 +61,20 @@ Use the returned process ID and AUMID for the local UI checks, on an unlocked te
 ```
 
 The UI script exercises real navigation, settings and lossy-replacement confirmation, successful lossless PNG optimization through the file picker, file selection and context actions, missing-file errors, Open With activation, duplicate suppression, clearing and accessible names. It opens File Explorer and the default image viewer, so run it on a test desktop. Its generated, deliberately uncompressed fixture is not a representative savings benchmark. Inspect its JSON report and screenshots. Manual release checks must also cover drag/drop from Explorer, keyboard-only navigation, narrow windows, Windows light/dark/contrast transitions, closing during a large native optimization, native ARM64 and Server 2025 Desktop Experience.
+
+### Four test variants
+
+Build separate Release outputs for both architectures:
+
+```powershell
+.\scripts\Build-TestVariants.ps1
+# Or choose a new output directory:
+.\scripts\Build-TestVariants.ps1 -OutputDirectory .\artifacts\my-test-variants
+```
+
+The script prints its output directory, which must not already exist. It contains `ImageTrim-x64.msix`, `ImageTrim-arm64.msix`, and the `unpackaged-x64` and `unpackaged-arm64` publish directories. Each unpackaged directory is self-contained; copy the entire directory and launch its `ImageOptimizer.exe`, not the executable alone. The unsigned MSIX packages require separate signing and certificate trust before normal installation; see the next section.
+
+Unpackaged settings are stored separately from packaged settings in `%LOCALAPPDATA%\Image Trim\settings.json`. Unpackaged builds do not register the MSIX-provided Explorer context menu or Open With associations. Test each architecture on an appropriate machine: x64 execution on ARM64 uses emulation and is not a substitute for native x64 testing.
 
 ## Direct MSIX distribution
 
