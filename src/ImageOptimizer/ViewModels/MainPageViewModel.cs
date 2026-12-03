@@ -12,17 +12,22 @@ public sealed partial class MainPageViewModel : ObservableObject
     private readonly IImageOptimizationService optimizer;
     private readonly ISettingsStore settings;
     private readonly Func<string, string> text;
+    private readonly IOriginalRecycler recycler;
     private readonly Queue<Submission> pending = new();
     private readonly HashSet<string> submitted = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation = new();
     private Task worker = Task.CompletedTask;
+    private Task recycling = Task.CompletedTask;
     private bool pumping;
+    private bool deleting;
 
-    public MainPageViewModel(IImageOptimizationService optimizer, ISettingsStore settings, Func<string, string> text)
+    public MainPageViewModel(IImageOptimizationService optimizer, ISettingsStore settings, Func<string, string> text,
+        IOriginalRecycler? recycler = null)
     {
         this.optimizer = optimizer;
         this.settings = settings;
         this.text = text;
+        this.recycler = recycler ?? new OriginalRecycler();
         Activity = text("Idle");
         try
         {
@@ -32,12 +37,30 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             ReportError(exception);
         }
+
+        try
+        {
+            OutputOptions output = settings.LoadOutputOptions();
+            SaveAsNewFile = output.SaveAsNewFile;
+            FilenameTemplate = output.FilenameTemplate;
+        }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];
+    public bool CanDeleteOriginals => IsAccepting && !pumping && !deleting && GetDeletableOriginals().Count > 0;
 
     [ObservableProperty]
     public partial bool RemoveMetadata { get; set; }
+
+    [ObservableProperty]
+    public partial bool SaveAsNewFile { get; set; }
+
+    [ObservableProperty]
+    public partial string FilenameTemplate { get; set; } = OutputOptions.DefaultTemplate;
 
     [ObservableProperty]
     public partial bool IsAccepting { get; set; } = true;
@@ -55,12 +78,24 @@ public sealed partial class MainPageViewModel : ObservableObject
         RemoveMetadata = remove;
     }
 
+    public void SaveOutputOptions(bool saveAsNewFile, string template)
+    {
+        if (!OutputOptions.IsValidTemplate(template))
+        {
+            throw new ArgumentException(text("InvalidTemplate"));
+        }
+
+        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template));
+        SaveAsNewFile = saveAsNewFile;
+        FilenameTemplate = template;
+    }
+
     // Called on the UI thread; each submission captures its own policy before work starts.
     public void Submit(IEnumerable<string> paths)
     {
-        if (!IsAccepting)
+        if (!IsAccepting || deleting)
         {
-            Error = text("Closing");
+            Error = text(deleting ? "RecyclingInProgress" : "Closing");
             return;
         }
 
@@ -75,7 +110,8 @@ public sealed partial class MainPageViewModel : ObservableObject
                 }
 
                 Submission submission = new(path,
-                    RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve, text);
+                    RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve, text,
+                    new OutputOptions(SaveAsNewFile, FilenameTemplate));
                 Submissions.Add(submission);
                 pending.Enqueue(submission);
             }
@@ -89,15 +125,22 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             worker = PumpAsync();
         }
+        OnPropertyChanged(nameof(CanDeleteOriginals));
     }
 
     public void ClearCompleted()
     {
+        if (deleting)
+        {
+            return;
+        }
+
         foreach (Submission submission in Submissions.Where(item => item.IsCompleted).ToArray())
         {
             submitted.Remove(submission.Path);
             Submissions.Remove(submission);
         }
+        OnPropertyChanged(nameof(CanDeleteOriginals));
     }
 
     public async Task StopAsync()
@@ -105,10 +148,76 @@ public sealed partial class MainPageViewModel : ObservableObject
         IsAccepting = false;
         Activity = text("Closing");
         cancellation.Cancel();
-        await worker;
+        OnPropertyChanged(nameof(CanDeleteOriginals));
+        await Task.WhenAll(worker, recycling);
     }
 
     public Task WhenIdleAsync() => worker;
+
+    public List<Submission> GetDeletableOriginals()
+    {
+        HashSet<string> outputs = Submissions
+            .Where(item => item.OutputPath is not null)
+            .Select(item => item.OutputPath!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Submissions.Where(item => item.IsCompleted && item.OutputPath is not null &&
+            item.RecycleEvidence is not null && !item.OriginalRecycled && !outputs.Contains(item.Path)).ToList();
+    }
+
+    public Task DeleteOriginalsAsync(IReadOnlyList<Submission> requested)
+    {
+        if (!CanDeleteOriginals)
+        {
+            throw new InvalidOperationException(text("RecycleUnavailable"));
+        }
+
+        HashSet<Submission> eligible = GetDeletableOriginals().ToHashSet();
+        if (requested.Count == 0 || requested.Any(item => !eligible.Contains(item)))
+        {
+            throw new InvalidOperationException(text("RecycleUnavailable"));
+        }
+
+        deleting = true;
+        OnPropertyChanged(nameof(CanDeleteOriginals));
+        recycling = RecycleAsync(requested);
+        return recycling;
+    }
+
+    private async Task RecycleAsync(IReadOnlyList<Submission> requested)
+    {
+        try
+        {
+            foreach (Submission item in requested)
+            {
+                if (!IsAccepting)
+                {
+                    break;
+                }
+
+                try
+                {
+                    await recycler.RecycleAsync(item.Path, item.OutputPath!, item.RecycleEvidence!);
+                    item.OriginalRecycled = true;
+                    string message = item.MetadataPolicy == MetadataPolicy.RemoveNonessential
+                        ? "OriginalRecycledRemoval" : "OriginalRecycled";
+                    item.Detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                                   OperationCanceledException or System.ComponentModel.Win32Exception or
+                                                   System.Runtime.InteropServices.COMException or ArgumentException or
+                                                   NotSupportedException or System.Security.SecurityException)
+                {
+                    item.Detail += " " + string.Format(CultureInfo.CurrentCulture, text("RecycleFailed"), exception.Message);
+                    Error = text("RecycleSomeFailed");
+                }
+            }
+        }
+        finally
+        {
+            deleting = false;
+            OnPropertyChanged(nameof(CanDeleteOriginals));
+        }
+    }
 
     public void ReportError(Exception exception)
     {
@@ -136,7 +245,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                 OptimizationResult result;
                 try
                 {
-                    result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token);
+                    result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions);
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
@@ -150,6 +259,8 @@ public sealed partial class MainPageViewModel : ObservableObject
 
                 submission.Status = text(result.Status.ToString());
                 submission.Detail = result.Detail;
+                submission.OutputPath = result.OutputPath;
+                submission.RecycleEvidence = result.RecycleEvidence;
                 submission.OriginalSize = FormatBytes(result.OriginalBytes);
                 submission.ResultSize = FormatBytes(result.ResultBytes);
                 long savings = Math.Max(0, result.OriginalBytes - result.ResultBytes);
@@ -161,6 +272,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         finally
         {
             pumping = false;
+            OnPropertyChanged(nameof(CanDeleteOriginals));
             if (IsAccepting)
             {
                 Activity = text("Idle");

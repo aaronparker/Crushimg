@@ -2,8 +2,10 @@ using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Resources;
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 using ImageMagick;
 using ImageMagick.Formats;
+using Microsoft.Win32.SafeHandles;
 
 namespace ImageOptimizer.Core;
 
@@ -26,12 +28,13 @@ public sealed class ImageOptimizationService : IImageOptimizationService
         this.snapshotCaptured = snapshotCaptured;
     }
 
-    public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+    public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken,
+        OutputOptions? outputOptions = null)
     {
-        return Task.Run(() => Optimize(path, metadataPolicy, cancellationToken), CancellationToken.None);
+        return Task.Run(() => Optimize(path, metadataPolicy, cancellationToken, outputOptions ?? OutputOptions.Default), CancellationToken.None);
     }
 
-    private OptimizationResult Optimize(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+    private OptimizationResult Optimize(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OutputOptions outputOptions)
     {
         long length = 0;
         try
@@ -44,6 +47,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                 return Result(OptimizationStatus.Unsupported, length, "Policy");
             }
 
+            if (outputOptions.SaveAsNewFile && !OutputOptions.IsValidTemplate(outputOptions.FilenameTemplate))
+            {
+                return Result(OptimizationStatus.Failed, length, "InvalidTemplate");
+            }
+
             string extension = Path.GetExtension(path).ToUpperInvariant();
             if (extension is not (".PNG" or ".JPG" or ".JPEG" or ".WEBP"))
             {
@@ -51,7 +59,21 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             }
 
             FileAttributes attributes = File.GetAttributes(path);
-            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.ReadOnly | FileAttributes.Encrypted)) != 0)
+            if ((attributes & (FileAttributes.Directory | FileAttributes.Encrypted)) != 0)
+            {
+                return Result(OptimizationStatus.Unsupported, length, "FileType");
+            }
+
+            TransactionalFileCommit.FileIdentity? placeholderIdentity = null;
+            bool cloudPlaceholder = (attributes & FileAttributes.ReparsePoint) != 0 &&
+                IsCloudPlaceholder(path, out placeholderIdentity);
+            if (cloudPlaceholder && !outputOptions.SaveAsNewFile)
+            {
+                return Result(OptimizationStatus.Unverifiable, length, "CloudReplaceUnavailable");
+            }
+
+            if ((!outputOptions.SaveAsNewFile && (attributes & FileAttributes.ReadOnly) != 0) ||
+                ((attributes & FileAttributes.ReparsePoint) != 0 && !cloudPlaceholder))
             {
                 return Result(OptimizationStatus.Unsupported, length, "FileType");
             }
@@ -59,9 +81,17 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             using FileStream source = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             length = source.Length;
             TransactionalFileCommit.FileIdentity identity = TransactionalFileCommit.ReadIdentity(source.SafeFileHandle);
-            if (identity.NumberOfLinks != 1 || (identity.Attributes & FileAttributes.ReparsePoint) != 0)
+            if (identity.NumberOfLinks != 1 ||
+                ((identity.Attributes & FileAttributes.ReparsePoint) != 0 && !cloudPlaceholder))
             {
                 return Result(OptimizationStatus.Unsupported, length, "Links");
+            }
+
+            if (placeholderIdentity is not null &&
+                (identity.VolumeSerialNumber != placeholderIdentity.VolumeSerialNumber ||
+                 identity.FileIndex != placeholderIdentity.FileIndex))
+            {
+                return Result(OptimizationStatus.ChangedExternally, length, "Changed");
             }
 
             if (length <= 0 || length > MaxInputBytes)
@@ -204,6 +234,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            if (outputOptions.SaveAsNewFile)
+            {
+                return PublishNewFile(path, data, candidate, identity, metadataPolicy, outputOptions.FilenameTemplate, cancellationToken);
+            }
+
             source.Dispose();
             return Publish(path, data, candidate, identity, metadataPolicy, cancellationToken);
         }
@@ -217,6 +252,74 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             return new OptimizationResult(OptimizationStatus.Failed, length, length,
                 string.Format(Messages.GetString("Error")!, ex.Message));
         }
+    }
+
+    private static bool IsCloudPlaceholder(string path, out TransactionalFileCommit.FileIdentity? identity)
+    {
+        identity = null;
+        using SafeFileHandle handle = CreateFileW(path, 0x80, 7, 0, 3, 0x00200000, 0);
+        if (handle.IsInvalid)
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
+        if (!GetFileInformationByHandleEx(handle, 9, out FileAttributeTagInfo info, (uint)Marshal.SizeOf<FileAttributeTagInfo>()))
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
+        uint state = CfGetPlaceholderStateFromAttributeTag(info.Attributes, info.ReparseTag);
+        if (state == uint.MaxValue || (state & 1) == 0)
+        {
+            return false;
+        }
+
+        identity = TransactionalFileCommit.ReadIdentity(handle);
+        return true;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileAttributeTagInfo
+    {
+        public uint Attributes;
+        public uint ReparseTag;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, out FileAttributeTagInfo information, uint size);
+
+    [DllImport("cldapi.dll")]
+    private static extern uint CfGetPlaceholderStateFromAttributeTag(uint attributes, uint reparseTag);
+
+    private static OptimizationResult PublishNewFile(string path, byte[] original, byte[] candidate,
+        TransactionalFileCommit.FileIdentity originalIdentity,
+        MetadataPolicy policy, string template, CancellationToken cancellationToken)
+    {
+        string directory = Path.GetDirectoryName(path)!;
+        string name = template.Replace("{name}", Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal);
+        string extension = Path.GetExtension(path);
+        using PrivateCandidateFile temporary = PrivateCandidateFile.Create(directory, candidate);
+        RecycleEvidence evidence = new(
+            FileFingerprint.Create(originalIdentity, original),
+            FileFingerprint.Create(temporary.Identity, candidate));
+        for (int number = 1; number < int.MaxValue; number++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string suffix = number == 1 ? "" : $" ({number})";
+            string destination = Path.Combine(directory, name + suffix + extension);
+            if (temporary.TryPublish(destination))
+            {
+                string message = policy == MetadataPolicy.RemoveNonessential ? "SavedNewRemoval" : "SavedNew";
+                return new OptimizationResult(OptimizationStatus.Optimized, original.Length, candidate.Length,
+                    string.Format(Messages.GetString(message)!, Path.GetFileName(destination)), destination, evidence);
+            }
+        }
+
+        throw new IOException(Messages.GetString("OutputNamesExhausted")!);
     }
 
     private static byte[]? EncodePngWithOriginalColorType(MagickImage image, byte[] original)

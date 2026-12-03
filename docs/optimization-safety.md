@@ -55,7 +55,13 @@ A candidate replaces the original only when all of these hold:
 3. Metadata policy above is satisfied.
 4. The file is not animated, or animation equality is shown.
 5. The candidate is strictly smaller.
-6. The original is unchanged since it was read, checked inside the transaction (next section).
+6. When replacing the original, it is unchanged since it was read, checked inside the transaction (next section). When saving a new file, the original is held against writes and renames while the snapshot is processed and the candidate published.
+
+## Saving a new file
+
+The optional new-file mode leaves the original untouched, including OneDrive cloud placeholders. A verified, strictly smaller candidate is staged in a private file in the same directory, flushed, and renamed by its held handle without replacing an existing path. Name collisions receive a numeric suffix. If publication fails or is cancelled before the rename, the temporary candidate is removed. New files retain the temporary file's owner-and-system-only access control rather than inheriting the directory's permissions.
+
+After processing, a separate user-confirmed action can move eligible originals to the Recycle Bin. Before each operation, the app checks the original and output against their saved file identities and SHA-256 digests and keeps the output locked against changes during recycling. It skips any result whose original path is also a result's output path. The Windows Shell recycles by path after the original's verification handle is closed, so a concurrent replacement can still be recycled instead; this limitation is shown in the confirmation. Windows can ask whether to permanently delete an item it cannot recycle; cancel that prompt to keep it.
 
 ## Commit mechanism: Transactional NTFS (TxF)
 

@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Microsoft.Windows.Storage.Pickers;
+using System.Globalization;
 
 namespace ImageOptimizer;
 
@@ -78,6 +79,51 @@ public sealed partial class MainPage : Page
 
     private void OnClearCompleted(object sender, RoutedEventArgs args) => ViewModel.ClearCompleted();
 
+    private async void OnDeleteOriginals(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (!ViewModel.CanDeleteOriginals)
+            {
+                return;
+            }
+
+            List<Submission> originals = ViewModel.GetDeletableOriginals();
+            StackPanel content = new() { Spacing = 12 };
+            content.Children.Add(new TextBlock
+            {
+                Text = string.Format(CultureInfo.CurrentCulture, Strings.Get("RecycleConfirmation"), originals.Count),
+                TextWrapping = TextWrapping.Wrap
+            });
+            content.Children.Add(new ScrollViewer
+            {
+                MaxHeight = 200,
+                Content = new TextBlock
+                {
+                    Text = string.Join(Environment.NewLine, originals.Select(item => item.Path)),
+                    TextWrapping = TextWrapping.Wrap
+                }
+            });
+            ContentDialog dialog = new()
+            {
+                XamlRoot = XamlRoot,
+                Title = Strings.Get("RecycleTitle"),
+                Content = content,
+                PrimaryButtonText = Strings.Get("RecycleButton"),
+                CloseButtonText = Strings.Get("CancelButton"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                await ViewModel.DeleteOriginalsAsync(originals);
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+    }
+
     private void OnErrorClosed(InfoBar sender, InfoBarClosedEventArgs args)
     {
         if (args.Reason == InfoBarCloseReason.CloseButton)
@@ -127,7 +173,7 @@ public sealed partial class MainPage : Page
                 throw new InvalidOperationException(Strings.Get("SelectFile"));
             }
 
-            StorageFile file = await StorageFile.GetFileFromPathAsync(submission.Path);
+            StorageFile file = await StorageFile.GetFileFromPathAsync(submission.ResultPath);
             if (!await Windows.System.Launcher.LaunchFileAsync(file))
             {
                 throw new InvalidOperationException(Strings.Get("FileLaunchFailed"));
@@ -148,7 +194,7 @@ public sealed partial class MainPage : Page
                 throw new InvalidOperationException(Strings.Get("SelectFile"));
             }
 
-            StorageFile file = await StorageFile.GetFileFromPathAsync(submission.Path);
+            StorageFile file = await StorageFile.GetFileFromPathAsync(submission.ResultPath);
             StorageFolder folder = await file.GetParentAsync();
             Windows.System.FolderLauncherOptions options = new();
             options.ItemsToSelect.Add(file);
@@ -214,6 +260,39 @@ public sealed partial class MainPage : Page
             updatingToggle = true;
             MetadataToggle.IsOn = ViewModel.RemoveMetadata;
             updatingToggle = false;
+        }
+    }
+
+    private void OnSaveAsNewToggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveOutputOptions(SaveAsNewToggle.IsOn, ViewModel.FilenameTemplate);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            updatingToggle = true;
+            SaveAsNewToggle.IsOn = ViewModel.SaveAsNewFile;
+            updatingToggle = false;
+        }
+    }
+
+    private void OnFilenameTemplateLostFocus(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            ViewModel.SaveOutputOptions(ViewModel.SaveAsNewFile, FilenameTemplateBox.Text);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            FilenameTemplateBox.Text = ViewModel.FilenameTemplate;
         }
     }
 }

@@ -28,8 +28,10 @@ public sealed class SubmissionQueueTests
         string second = Path.GetFullPath("second.webp");
         model.Submit([first, first.ToUpperInvariant()]);
         model.SaveMetadataPolicy(true);
+        model.SaveOutputOptions(true, "{name}-small");
         model.Submit([second]);
         model.SaveMetadataPolicy(false);
+        model.SaveOutputOptions(false, OutputOptions.DefaultTemplate);
 
         Assert.HasCount(2, model.Submissions);
         Assert.HasCount(1, optimizer.Calls);
@@ -40,6 +42,7 @@ public sealed class SubmissionQueueTests
         optimizer.Complete();
         await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.AreEqual(MetadataPolicy.RemoveNonessential, optimizer.Calls[1].Policy);
+        Assert.AreEqual(new OutputOptions(true, "{name}-small"), optimizer.Calls[1].Output);
         model.ClearCompleted();
         Assert.HasCount(1, model.Submissions);
         Assert.AreEqual(second, model.Submissions[0].Path);
@@ -104,12 +107,80 @@ public sealed class SubmissionQueueTests
         Assert.IsTrue(model.RemoveMetadata);
     }
 
+    [TestMethod]
+    public void OutputSettingsLoadAndRejectInvalidOrFailedChanges()
+    {
+        MemorySettings settings = new() { Output = new(true, "{name}-small") };
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        Assert.IsTrue(model.SaveAsNewFile);
+        Assert.AreEqual("{name}-small", model.FilenameTemplate);
+        Assert.ThrowsExactly<ArgumentException>(() => model.SaveOutputOptions(true, "../{name}"));
+        settings.FailSave = true;
+        Assert.ThrowsExactly<IOException>(() => model.SaveOutputOptions(false, "{name}-other"));
+        Assert.IsTrue(model.SaveAsNewFile);
+        Assert.AreEqual("{name}-small", model.FilenameTemplate);
+    }
+
+    [TestMethod]
+    public async Task RecycleActionOnlyProcessesSuccessfulNewFilesAfterQueueFinishes()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MemorySettings settings = new() { Output = new(true, OutputOptions.DefaultTemplate) };
+        MainPageViewModel model = new(optimizer, settings, Text, recycler);
+        string first = Path.GetFullPath("original.jpg");
+        string second = Path.GetFullPath("not-smaller.png");
+        model.Submit([first, second]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", first + ".new", Evidence()));
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsFalse(model.CanDeleteOriginals);
+        optimizer.Complete(new(OptimizationStatus.NotSmaller, 100, 100, "Not smaller"));
+        await model.WhenIdleAsync();
+
+        Assert.IsTrue(model.CanDeleteOriginals);
+        List<Submission> eligible = model.GetDeletableOriginals();
+        Assert.HasCount(1, eligible);
+        Assert.AreEqual(first, eligible[0].Path);
+        Task deletion = model.DeleteOriginalsAsync(eligible);
+        Assert.IsFalse(model.CanDeleteOriginals);
+        model.ClearCompleted();
+        model.Submit(["another.png"]);
+        Assert.HasCount(2, model.Submissions);
+        recycler.Complete();
+        await deletion;
+        Assert.IsTrue(eligible[0].OriginalRecycled);
+        Assert.IsFalse(model.CanDeleteOriginals);
+        CollectionAssert.AreEqual(new[] { first }, recycler.Paths);
+    }
+
+    [TestMethod]
+    public async Task RecycleFailureIsReportedAndCanBeRetried()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text, recycler);
+        string first = Path.GetFullPath("original.jpg");
+        model.Submit([first]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", first + ".new", Evidence()));
+        await model.WhenIdleAsync();
+        Task deletion = model.DeleteOriginalsAsync(model.GetDeletableOriginals());
+        recycler.Fail(new IOException("changed"));
+        await deletion;
+        Assert.IsFalse(model.Submissions[0].OriginalRecycled);
+        StringAssert.Contains(model.Submissions[0].Detail, "changed");
+        Assert.AreEqual("RecycleSomeFailed", model.Error);
+        Assert.IsTrue(model.CanDeleteOriginals);
+    }
+
+    private static RecycleEvidence Evidence() => new(new(1, 1, 1, 1, "original"), new(1, 2, 1, 1, "output"));
+
     private static string Text(string key) => key switch
     {
         "BytesFormat" => "{0} bytes",
         "SavingsFormat" => "{0} bytes ({1:F2}%)",
         "ProcessingFormat" => "Processing {0}",
         "ErrorFormat" => "Error: {0}",
+        "RecycleFailed" => "Could not recycle: {0}",
         _ => key
     };
 
@@ -117,7 +188,17 @@ public sealed class SubmissionQueueTests
     {
         public MetadataPolicy Policy { get; set; }
         public bool FailSave { get; set; }
+        public OutputOptions Output { get; set; } = OutputOptions.Default;
         public MetadataPolicy Load() => Policy;
+        public OutputOptions LoadOutputOptions() => Output;
+        public void SaveOutputOptions(OutputOptions options)
+        {
+            if (FailSave)
+            {
+                throw new IOException("Cannot save settings");
+            }
+            Output = options;
+        }
         public void Save(MetadataPolicy policy)
         {
             if (FailSave)
@@ -131,12 +212,12 @@ public sealed class SubmissionQueueTests
     private sealed class ControlledOptimizer : IImageOptimizationService
     {
         private readonly Queue<TaskCompletionSource<OptimizationResult>> completions = new();
-        public List<(string Path, MetadataPolicy Policy, CancellationToken Token)> Calls { get; } = [];
+        public List<(string Path, MetadataPolicy Policy, CancellationToken Token, OutputOptions? Output)> Calls { get; } = [];
         public TaskCompletionSource SecondStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken)
+        public Task<OptimizationResult> OptimizeAsync(string path, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OutputOptions? outputOptions = null)
         {
-            Calls.Add((path, metadataPolicy, cancellationToken));
+            Calls.Add((path, metadataPolicy, cancellationToken, outputOptions));
             TaskCompletionSource<OptimizationResult> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
             completions.Enqueue(completion);
             if (Calls.Count == 2)
@@ -146,7 +227,21 @@ public sealed class SubmissionQueueTests
             return completion.Task;
         }
 
-        public void Complete() => completions.Dequeue().SetResult(new(OptimizationStatus.Optimized, 100, 80, "Verified"));
+        public void Complete(OptimizationResult? result = null) =>
+            completions.Dequeue().SetResult(result ?? new(OptimizationStatus.Optimized, 100, 80, "Verified"));
         public void Fail(Exception exception) => completions.Dequeue().SetException(exception);
+    }
+
+    private sealed class ControlledRecycler : IOriginalRecycler
+    {
+        private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> Paths { get; } = [];
+        public Task RecycleAsync(string original, string output, RecycleEvidence evidence)
+        {
+            Paths.Add(original);
+            return completion.Task;
+        }
+        public void Complete() => completion.SetResult();
+        public void Fail(Exception exception) => completion.SetException(exception);
     }
 }

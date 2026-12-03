@@ -7,4 +7,8 @@ public interface ISettingsStore
     MetadataPolicy Load();
 
     void Save(MetadataPolicy policy);
+
+    OutputOptions LoadOutputOptions();
+
+    void SaveOutputOptions(OutputOptions options);
 }
