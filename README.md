@@ -6,6 +6,8 @@ Each session result shows the file name, original and resulting size, saved byte
 
 Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the resulting image in its default viewer or show it selected in File Explorer.
 
+![Image Trim main window](img/imagetrim.png)
+
 ## Requirements and support
 
 - Windows 11 (build 22000 or newer); x64 and ARM64 packages.
