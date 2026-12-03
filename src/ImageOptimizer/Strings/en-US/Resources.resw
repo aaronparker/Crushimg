@@ -54,7 +54,7 @@
   <data name="FilenameTemplateCard.Description" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
   <data name="FilenameTemplateCard.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
   <data name="AboutSection.Header" xml:space="preserve"><value>Image Trim</value></data>
-  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.0</value></data>
+  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.0-alpha</value></data>
   <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Image Trim</value></data>
   <data name="PresetOptions.AutomationProperties.Name" xml:space="preserve"><value>Optimization level</value></data>
   <data name="PresetLossless.Content" xml:space="preserve"><value>Lossless (recommended)</value></data>

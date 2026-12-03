@@ -139,7 +139,7 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'Settings contains application and safety details' {
         Invoke-Ui @('invoke', 'SettingsItem')
         $tree = Invoke-Ui @('inspect', '--depth', '12', '--json') | Out-String
-        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0', 'Saves only verified, strictly smaller images')) {
+        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0-alpha', 'Saves only verified, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         if ($tree.Contains('AboutNavigation')) { throw 'The separate About navigation item is still present.' }
