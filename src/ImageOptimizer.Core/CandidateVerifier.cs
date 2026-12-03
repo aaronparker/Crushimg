@@ -16,8 +16,6 @@ internal sealed record CandidateVerificationResult(bool Accepted, string Detail)
 
 internal static class CandidateVerifier
 {
-    private const int MaxBytes = 32 * 1024 * 1024;
-    private const long MaxPixels = 16_000_000;
     private static readonly ResourceManager Messages = new("ImageOptimizer.Core.Messages", typeof(CandidateVerifier).Assembly);
 
     internal static CandidateVerificationResult Verify(byte[] original, byte[] candidate, ImageFormat format, MetadataPolicy policy)
@@ -32,7 +30,7 @@ internal static class CandidateVerifier
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (policy is not MetadataPolicy.Preserve and not MetadataPolicy.RemoveNonessential ||
-                original.Length > MaxBytes || candidate.Length > MaxBytes ||
+                original.Length > ImageSizeLimits.MaxBytes || candidate.Length > ImageSizeLimits.MaxBytes ||
                 !TryInspect(original, format, out ImageStructure? before) ||
                 !TryInspect(candidate, format, out ImageStructure? after))
             {
@@ -40,7 +38,7 @@ internal static class CandidateVerifier
             }
 
             if (before.Width != after.Width || before.Height != after.Height ||
-                before.Width == 0 || before.Height == 0 || (long)before.Width * before.Height > MaxPixels ||
+                before.Width == 0 || before.Height == 0 || (long)before.Width * before.Height > ImageSizeLimits.MaxPixels ||
                 (preset == OptimizationPreset.Lossless && format == ImageFormat.WebP && !after.LosslessWebP))
             {
                 return Rejected("VerifyStructure");
@@ -167,14 +165,14 @@ internal static class CandidateVerifier
     {
         width = 0;
         height = 0;
-        if (data.Length > MaxBytes || !TryInspect(data, format, out ImageStructure structure))
+        if (data.Length > ImageSizeLimits.MaxBytes || !TryInspect(data, format, out ImageStructure structure))
         {
             return false;
         }
 
         width = structure.Width;
         height = structure.Height;
-        return width != 0 && height != 0 && (long)width * height <= MaxPixels;
+        return width != 0 && height != 0 && (long)width * height <= ImageSizeLimits.MaxPixels;
     }
 
     private sealed class ImageStructure

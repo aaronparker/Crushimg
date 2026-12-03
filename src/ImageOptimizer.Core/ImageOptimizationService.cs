@@ -14,8 +14,6 @@ namespace ImageOptimizer.Core;
 /// </summary>
 public sealed class ImageOptimizationService : IImageOptimizationService
 {
-    private const int MaxInputBytes = 32 * 1024 * 1024;
-    private const long MaxPixels = 16_000_000;
     private static readonly ResourceManager Messages = new("ImageOptimizer.Core.Messages", typeof(ImageOptimizationService).Assembly);
     private readonly Action? snapshotCaptured;
 
@@ -100,7 +98,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                 return Result(OptimizationStatus.ChangedExternally, length, "Changed");
             }
 
-            if (length <= 0 || length > MaxInputBytes)
+            if (length <= 0 || length > ImageSizeLimits.MaxBytes)
             {
                 return Result(OptimizationStatus.Unsupported, length, "Limit");
             }
@@ -143,7 +141,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                 return Result(OptimizationStatus.Unsupported, length, "Animated");
             }
 
-            if (width == 0 || height == 0 || (long)width * height > MaxPixels)
+            if (width == 0 || height == 0 || (long)width * height > ImageSizeLimits.MaxPixels)
             {
                 return Result(OptimizationStatus.Unsupported, length, "Limit");
             }

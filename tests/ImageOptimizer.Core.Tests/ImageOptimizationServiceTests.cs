@@ -30,6 +30,67 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
+    public async Task JpegAbovePreviousPixelLimitCanProduceVerifiedCandidate()
+    {
+        string path = Path.Combine(directory, "large.jpg");
+        using (MagickImage image = new(MagickColors.Red, 4001, 4000))
+        {
+            image.SetAttribute("comment", "removable metadata");
+            image.Write(path, MagickFormat.Jpeg);
+        }
+
+        byte[] before = File.ReadAllBytes(path);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"));
+
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        Assert.IsTrue(CandidateVerifier.Verify(before, candidate, ImageFormat.Jpeg, MetadataPolicy.RemoveNonessential).Accepted);
+    }
+
+    [TestMethod]
+    public async Task InputAboveByteLimitIsRejectedWithoutModification()
+    {
+        string path = Path.Combine(directory, "oversized.jpg");
+        using (FileStream file = File.Create(path))
+        {
+            file.SetLength(32L * 1024 * 1024 + 1);
+        }
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status);
+        Assert.AreEqual("The file exceeds the input size or image dimension limit.", result.Detail);
+        Assert.AreEqual(32L * 1024 * 1024 + 1, new FileInfo(path).Length);
+    }
+
+    [TestMethod]
+    public async Task ImageAbovePixelLimitIsRejectedBeforeDecode()
+    {
+        string path = Path.Combine(directory, "oversized.png");
+        using MemoryStream png = new();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, 8001);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 5000);
+        header[8] = 8;
+        header[9] = 2;
+        WriteChunk(png, "IHDR", header);
+        WriteChunk(png, "IDAT", []);
+        WriteChunk(png, "IEND", []);
+        byte[] before = png.ToArray();
+        File.WriteAllBytes(path, before);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+
+        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status);
+        Assert.AreEqual("The file exceeds the input size or image dimension limit.", result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
     [DataRow("png", MagickFormat.Png, OptimizationPreset.HighQuality)]
     [DataRow("png", MagickFormat.Png, OptimizationPreset.SmallerFiles)]
     [DataRow("jpg", MagickFormat.Jpeg, OptimizationPreset.HighQuality)]
