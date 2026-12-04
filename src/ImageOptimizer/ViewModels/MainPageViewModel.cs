@@ -67,6 +67,8 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     public ObservableCollection<Submission> Submissions { get; } = [];
     public bool CanDeleteOriginals => IsAccepting && !pumping && !deleting && GetDeletableOriginals().Count > 0;
+    public bool CanRetry => IsAccepting && !pumping && !deleting &&
+        Submissions.Any(item => item.IsCompleted && !item.OriginalRecycled);
 
     [ObservableProperty]
     public partial bool RemoveMetadata { get; set; }
@@ -163,6 +165,29 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             worker = PumpAsync();
         }
+        OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(CanDeleteOriginals));
+    }
+
+    public void Retry()
+    {
+        if (!CanRetry)
+        {
+            return;
+        }
+
+        foreach (Submission submission in Submissions.Where(item => item.IsCompleted && !item.OriginalRecycled))
+        {
+            submission.PrepareForRetry(
+                RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                new OutputOptions(SaveAsNewFile, FilenameTemplate),
+                Preset,
+                text);
+            pending.Enqueue(submission);
+        }
+
+        worker = PumpAsync();
+        OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
 
@@ -178,6 +203,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             submitted.Remove(submission.Path);
             Submissions.Remove(submission);
         }
+        OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
 
@@ -186,6 +212,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         IsAccepting = false;
         Activity = text("Closing");
         cancellation.Cancel();
+        OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
         await Task.WhenAll(worker, recycling);
     }
@@ -216,6 +243,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         }
 
         deleting = true;
+        OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
         recycling = RecycleAsync(requested);
         return recycling;
@@ -255,6 +283,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         finally
         {
             deleting = false;
+            OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(CanDeleteOriginals));
         }
     }
@@ -313,6 +342,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         finally
         {
             pumping = false;
+            OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(CanDeleteOriginals));
             if (IsAccepting)
             {

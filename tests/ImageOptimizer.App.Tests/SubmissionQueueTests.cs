@@ -101,6 +101,39 @@ public sealed class SubmissionQueueTests
     }
 
     [TestMethod]
+    public async Task RetryRequeuesCompletedFilesWithCurrentSettings()
+    {
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
+        string path = Path.GetFullPath("retry.png");
+        model.Submit([path]);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+
+        Submission submission = model.Submissions[0];
+        Assert.IsTrue(model.CanRetry);
+        model.SaveMetadataPolicy(true);
+        model.SaveOutputOptions(true, "{name}-retry");
+        model.SavePreset(OptimizationPreset.HighQuality);
+
+        model.Retry();
+
+        Assert.HasCount(2, optimizer.Calls);
+        Assert.AreSame(submission, model.Submissions[0]);
+        Assert.AreEqual(path, optimizer.Calls[1].Path);
+        Assert.AreEqual(MetadataPolicy.RemoveNonessential, optimizer.Calls[1].Policy);
+        Assert.AreEqual(new OutputOptions(true, "{name}-retry"), optimizer.Calls[1].Output);
+        Assert.AreEqual(OptimizationPreset.HighQuality, optimizer.Calls[1].Preset);
+        Assert.IsFalse(submission.IsCompleted);
+        Assert.AreEqual("Processing", submission.Status);
+        Assert.IsFalse(model.CanRetry);
+
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        Assert.IsTrue(model.CanRetry);
+    }
+
+    [TestMethod]
     public void SettingsAreLoadedAndFailedSaveDoesNotChangeSubmissionPolicy()
     {
         MemorySettings settings = new() { Policy = MetadataPolicy.RemoveNonessential };

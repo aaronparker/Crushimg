@@ -80,6 +80,8 @@ public sealed partial class MainPage : Page
 
     private void OnClearCompleted(object sender, RoutedEventArgs args) => ViewModel.ClearCompleted();
 
+    private void OnRetry(object sender, RoutedEventArgs args) => ViewModel.Retry();
+
     private async void OnDeleteOriginals(object sender, RoutedEventArgs args)
     {
         try
