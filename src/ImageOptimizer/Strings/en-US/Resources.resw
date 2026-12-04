@@ -15,6 +15,8 @@
   <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
   <data name="ClearCompleted.Label" xml:space="preserve"><value>Clear completed</value></data>
   <data name="ClearCompleted.AutomationProperties.Name" xml:space="preserve"><value>Clear completed results</value></data>
+  <data name="Retry.Label" xml:space="preserve"><value>Retry</value></data>
+  <data name="Retry.AutomationProperties.Name" xml:space="preserve"><value>Retry optimization for listed files</value></data>
   <data name="DeleteOriginals.Label" xml:space="preserve"><value>Delete originals</value></data>
   <data name="DeleteOriginals.AutomationProperties.Name" xml:space="preserve"><value>Move eligible originals to the Recycle Bin</value></data>
   <data name="RecycleTitle" xml:space="preserve"><value>Delete originals?</value></data>

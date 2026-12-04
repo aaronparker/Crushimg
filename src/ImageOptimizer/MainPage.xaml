@@ -51,6 +51,9 @@
                                       AutomationProperties.AutomationId="OpenFiles" />
                         <AppBarButton x:Uid="ClearCompleted" Icon="Clear" Click="OnClearCompleted"
                                       AutomationProperties.AutomationId="ClearCompleted" />
+                        <AppBarButton x:Uid="Retry" Icon="Refresh" Click="OnRetry"
+                                      IsEnabled="{x:Bind ViewModel.CanRetry, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="Retry" />
                         <AppBarButton x:Uid="DeleteOriginals" Icon="Delete" Click="OnDeleteOriginals"
                                       IsEnabled="{x:Bind ViewModel.CanDeleteOriginals, Mode=OneWay}"
                                       AutomationProperties.AutomationId="DeleteOriginals" />

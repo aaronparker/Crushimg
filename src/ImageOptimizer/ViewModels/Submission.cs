@@ -23,12 +23,28 @@ public sealed partial class Submission : ObservableObject
         ".jpg" or ".jpeg" => "ms-appx:///Assets/jpeg.png",
         _ => "ms-appx:///Assets/image.png"
     };
-    public MetadataPolicy MetadataPolicy { get; }
-    public OutputOptions OutputOptions { get; }
-    public OptimizationPreset Preset { get; }
+    public MetadataPolicy MetadataPolicy { get; private set; }
+    public OutputOptions OutputOptions { get; private set; }
+    public OptimizationPreset Preset { get; private set; }
     public string ResultPath => OutputPath ?? Path;
     public RecycleEvidence? RecycleEvidence { get; set; }
     public bool OriginalRecycled { get; set; }
+
+    public void PrepareForRetry(MetadataPolicy metadataPolicy, OutputOptions outputOptions,
+        OptimizationPreset preset, Func<string, string> text)
+    {
+        MetadataPolicy = metadataPolicy;
+        OutputOptions = outputOptions;
+        Preset = preset;
+        Status = text("Queued");
+        Detail = "";
+        OriginalSize = "-";
+        ResultSize = "-";
+        Savings = "-";
+        OutputPath = null;
+        RecycleEvidence = null;
+        IsCompleted = false;
+    }
 
     [ObservableProperty]
     public partial string? OutputPath { get; set; }
