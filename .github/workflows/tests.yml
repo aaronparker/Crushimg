@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  push:
+    paths:
+      - 'tests/**'
+      - 'src/**'
+      - 'global.json'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test core
+        run: dotnet test .\tests\ImageOptimizer.Core.Tests\ImageOptimizer.Core.Tests.csproj --configuration Release
+
+      - name: Test app
+        run: dotnet test .\tests\ImageOptimizer.App.Tests\ImageOptimizer.App.Tests.csproj --configuration Release
