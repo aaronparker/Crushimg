@@ -11,6 +11,7 @@ namespace ImageOptimizer;
 
 public sealed partial class MainWindow : Window
 {
+    private const double MinimumWindowWidth = 640;
     private readonly ThemeSettings accessibility;
     private readonly ISettingsStore settings;
     private WindowPlacement placement = null!;
@@ -29,6 +30,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         PageHost.Children.Add(page);
+        UpdateMinimumWidth();
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(920 * scale), (int)(720 * scale)));
         RestorePlacement();
@@ -71,6 +73,11 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
     {
+        if (args.DidPositionChange)
+        {
+            UpdateMinimumWidth();
+        }
+
         if (sender.Presenter is not OverlappedPresenter presenter)
         {
             return;
@@ -83,6 +90,15 @@ public sealed partial class MainWindow : Window
         else if (presenter.State == OverlappedPresenterState.Maximized)
         {
             placement = placement with { Maximized = true };
+        }
+    }
+
+    private void UpdateMinimumWidth()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+            presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinimumWindowWidth * scale);
         }
     }
 
