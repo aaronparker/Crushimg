@@ -63,3 +63,4 @@ nunit-*.xml
 AppPackages/
 packages-out/
 /.vs
+.DS_Store

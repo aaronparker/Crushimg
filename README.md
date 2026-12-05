@@ -21,6 +21,8 @@ Windows 11 x64 development execution, a native ARM64 packaged development launch
 
 The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. Optionally save a verified, smaller image as a new file beside the original instead of replacing it. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, which is retained automatically. Existing output names are never overwritten; a number is added instead. The saved settings are captured when each file is submitted, so changing them does not affect queued or active work. Results are not persisted.
 
+![Image Trim main window](img/imagetrim-settings.png)
+
 **Optimization level** defaults to Lossless. High quality and Smaller files are lossy: respectively, JPEG and WebP use quality 90 or 75, while PNG is quantized to at most 256 or 128 colors. PNG color reduction can visibly affect gradients and text; re-encoding an already lossy image can degrade it further. Quality settings do not guarantee visual fidelity or a smaller result. Alpha samples and required metadata must still be preserved or the image is skipped. Some PNG structures cannot be safely quantized and are skipped.
 
 Lossy replacement permanently changes the original without a backup. The app asks for confirmation before enabling the combination of lossy optimization and replacement, and remembers the confirmed setting. Select saving as a new file to retain the original.
