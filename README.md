@@ -1,5 +1,7 @@
 # Image Trim
 
+![ImageTrim logo](img/appicon/imagetrim48.png)
+
 A single-window, .NET 10 / WinUI 3 utility for image optimization with Magick.NET. Optimization is strictly lossless by default; optional lossy presets trade image fidelity for potentially smaller files. Drop PNG, JPEG or WebP files, choose **Open files**, use File Explorer's **Open with > Image Trim**, or select one or more files and choose **Optimize with Image Trim** from the Windows 11 context menu. Processing starts immediately and never changes the default image viewer. After installing or updating the app, restart File Explorer or sign out and back in if the menu entry is missing.
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
