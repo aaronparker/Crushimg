@@ -50,6 +50,7 @@
                         <AppBarButton x:Uid="OpenFiles" Icon="OpenFile" Click="OnOpenFiles"
                                       AutomationProperties.AutomationId="OpenFiles" />
                         <AppBarButton x:Uid="ClearCompleted" Icon="Clear" Click="OnClearCompleted"
+                                      IsEnabled="{x:Bind ViewModel.CanClearCompleted, Mode=OneWay}"
                                       AutomationProperties.AutomationId="ClearCompleted" />
                         <AppBarButton x:Uid="Retry" Icon="Refresh" Click="OnRetry"
                                       IsEnabled="{x:Bind ViewModel.CanRetry, Mode=OneWay}"
@@ -205,6 +206,14 @@
                                              IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
                                              LostFocus="OnFilenameTemplateLostFocus"
                                              AutomationProperties.AutomationId="FilenameTemplateBox" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="AutoRecycleCard"
+                                                       Padding="58,16,44,16">
+                                    <ToggleSwitch x:Name="AutoRecycleToggle" x:Uid="AutoRecycleToggle"
+                                                  IsOn="{x:Bind ViewModel.AutomaticallyRecycleOriginals, Mode=OneWay}"
+                                                  IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
+                                                  Toggled="OnAutoRecycleToggled"
+                                                  AutomationProperties.AutomationId="AutoRecycleToggle" />
                                 </controls:SettingsCard>
                             </controls:SettingsExpander.Items>
                         </controls:SettingsExpander>

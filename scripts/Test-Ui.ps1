@@ -124,7 +124,6 @@ public static class ImageOptimizerUiFixture
 
     Test-Ui 'Images page and empty state' {
         Invoke-Ui @('invoke', 'FilesNavigation')
-        Invoke-Ui @('invoke', 'ClearCompleted')
         Invoke-Ui @('wait-for', 'OpenFiles', '-t', '3000')
         if ((Get-ResultCount) -ne 0) { throw 'Expected no session results.' }
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String

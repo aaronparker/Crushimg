@@ -31,6 +31,8 @@
   <data name="OriginalRecycledRemoval" xml:space="preserve"><value>Saved verified image as {0}; the original was moved to the Recycle Bin. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
   <data name="RecycleFailed" xml:space="preserve"><value>Could not recycle the original: {0}</value></data>
   <data name="RecycleSomeFailed" xml:space="preserve"><value>Some originals could not be moved to the Recycle Bin. See the affected results for details.</value></data>
+  <data name="RecycleOutputProtected" xml:space="preserve"><value>The original is another result's output and was not moved to the Recycle Bin.</value></data>
+  <data name="RecycleEvidenceMissing" xml:space="preserve"><value>The original was not moved to the Recycle Bin because the saved file could not be verified for recycling.</value></data>
   <data name="FileResults.AutomationProperties.Name" xml:space="preserve"><value>Image optimization results</value></data>
   <data name="OpenInViewer.Text" xml:space="preserve"><value>Open in default viewer</value></data>
   <data name="ShowInExplorer.Text" xml:space="preserve"><value>Show in File Explorer</value></data>
@@ -55,6 +57,9 @@
   <data name="FilenameTemplateCard.Header" xml:space="preserve"><value>Filename template</value></data>
   <data name="FilenameTemplateCard.Description" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
   <data name="FilenameTemplateCard.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
+  <data name="AutoRecycleCard.Header" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
+  <data name="AutoRecycleCard.Description" xml:space="preserve"><value>After saving a verified new file, move its original to the Recycle Bin, including for lossy optimization. If Windows warns that a file cannot be recycled, cancel to keep it.</value></data>
+  <data name="AutoRecycleToggle.AutomationProperties.Name" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
   <data name="AboutSection.Header" xml:space="preserve"><value>Image Trim</value></data>
   <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.0-alpha</value></data>
   <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Image Trim</value></data>

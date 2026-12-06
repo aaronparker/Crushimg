@@ -70,7 +70,12 @@ public sealed class SettingsStore : ISettingsStore
             composite["FilenameTemplate"] is string template &&
             OutputOptions.IsValidTemplate(template))
         {
-            return new OutputOptions(saveAsNew, template);
+            object? recycle = composite.ContainsKey("AutomaticallyRecycleOriginals")
+                ? composite["AutomaticallyRecycleOriginals"] : false;
+            if (recycle is bool automaticallyRecycle)
+            {
+                return new OutputOptions(saveAsNew, template, automaticallyRecycle);
+            }
         }
 
         throw new InvalidDataException(Strings.Get("InvalidOutputSettings"));
@@ -86,7 +91,8 @@ public sealed class SettingsStore : ISettingsStore
         ApplicationDataCompositeValue composite = new()
         {
             ["SaveAsNewFile"] = options.SaveAsNewFile,
-            ["FilenameTemplate"] = options.FilenameTemplate
+            ["FilenameTemplate"] = options.FilenameTemplate,
+            ["AutomaticallyRecycleOriginals"] = options.AutomaticallyRecycleOriginals
         };
         GetApplicationData().LocalSettings.Values[OutputKey] = composite;
     }

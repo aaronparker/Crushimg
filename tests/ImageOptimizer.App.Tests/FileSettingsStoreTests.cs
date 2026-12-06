@@ -36,14 +36,23 @@ public sealed class FileSettingsStoreTests
 
         store.Save(MetadataPolicy.RemoveNonessential);
         store.SavePreset(OptimizationPreset.HighQuality);
-        store.SaveOutputOptions(new OutputOptions(true, "{name}-new"));
+        store.SaveOutputOptions(new OutputOptions(true, "{name}-new", true));
         store.SaveWindowPlacement(new WindowPlacement(-100, 25, 800, 600, true));
 
         FileSettingsStore reopened = new(path, key => key);
         Assert.AreEqual(MetadataPolicy.RemoveNonessential, reopened.Load());
         Assert.AreEqual(OptimizationPreset.HighQuality, reopened.LoadPreset());
-        Assert.AreEqual(new OutputOptions(true, "{name}-new"), reopened.LoadOutputOptions());
+        Assert.AreEqual(new OutputOptions(true, "{name}-new", true), reopened.LoadOutputOptions());
         Assert.AreEqual(new WindowPlacement(-100, 25, 800, 600, true), reopened.LoadWindowPlacement());
+    }
+
+    [TestMethod]
+    public void PreviousOutputSettingsDefaultToKeepingOriginals()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(path, "{\"OutputOptions\":{\"SaveAsNewFile\":true,\"FilenameTemplate\":\"{name}-new\"}}");
+        FileSettingsStore store = new(path, key => key);
+        Assert.AreEqual(new OutputOptions(true, "{name}-new", false), store.LoadOutputOptions());
     }
 
     [TestMethod]

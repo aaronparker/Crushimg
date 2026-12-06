@@ -44,6 +44,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             OutputOptions output = settings.LoadOutputOptions();
             SaveAsNewFile = output.SaveAsNewFile;
             FilenameTemplate = output.FilenameTemplate;
+            AutomaticallyRecycleOriginals = output.AutomaticallyRecycleOriginals;
             outputSettingsValid = true;
         }
         catch (Exception exception)
@@ -66,6 +67,7 @@ public sealed partial class MainPageViewModel : ObservableObject
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];
+    public bool CanClearCompleted => !deleting && Submissions.Any(item => item.IsCompleted);
     public bool CanDeleteOriginals => IsAccepting && !pumping && !deleting && GetDeletableOriginals().Count > 0;
     public bool CanRetry => IsAccepting && !pumping && !deleting &&
         Submissions.Any(item => item.IsCompleted && !item.OriginalRecycled);
@@ -78,6 +80,9 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string FilenameTemplate { get; set; } = OutputOptions.DefaultTemplate;
+
+    [ObservableProperty]
+    public partial bool AutomaticallyRecycleOriginals { get; set; }
 
     [ObservableProperty]
     public partial OptimizationPreset Preset { get; set; }
@@ -125,9 +130,15 @@ public sealed partial class MainPageViewModel : ObservableObject
             throw new InvalidOperationException(text("LossyConfirmationRequired"));
         }
 
-        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template));
+        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template, AutomaticallyRecycleOriginals));
         SaveAsNewFile = saveAsNewFile;
         FilenameTemplate = template;
+    }
+
+    public void SaveAutomaticallyRecycleOriginals(bool enabled)
+    {
+        settings.SaveOutputOptions(new OutputOptions(SaveAsNewFile, FilenameTemplate, enabled));
+        AutomaticallyRecycleOriginals = enabled;
     }
 
     // Called on the UI thread; each submission captures its own policy before work starts.
@@ -151,7 +162,7 @@ public sealed partial class MainPageViewModel : ObservableObject
 
                 Submission submission = new(path,
                     RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve, text,
-                    new OutputOptions(SaveAsNewFile, FilenameTemplate), Preset);
+                    new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals), Preset);
                 Submissions.Add(submission);
                 pending.Enqueue(submission);
             }
@@ -180,13 +191,14 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             submission.PrepareForRetry(
                 RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
-                new OutputOptions(SaveAsNewFile, FilenameTemplate),
+                new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals),
                 Preset,
                 text);
             pending.Enqueue(submission);
         }
 
         worker = PumpAsync();
+        OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
@@ -203,6 +215,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             submitted.Remove(submission.Path);
             Submissions.Remove(submission);
         }
+        OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
@@ -243,6 +256,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         }
 
         deleting = true;
+        OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
         recycling = RecycleAsync(requested);
@@ -260,31 +274,37 @@ public sealed partial class MainPageViewModel : ObservableObject
                     break;
                 }
 
-                try
-                {
-                    await recycler.RecycleAsync(item.Path, item.OutputPath!, item.RecycleEvidence!);
-                    item.OriginalRecycled = true;
-                    string message = item.Preset != OptimizationPreset.Lossless
-                        ? item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledLossyRemoval" : "OriginalRecycledLossy"
-                        : item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledRemoval" : "OriginalRecycled";
-                    string detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
-                    item.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"), text("PresetResult" + item.Preset), detail);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                                   OperationCanceledException or System.ComponentModel.Win32Exception or
-                                                   System.Runtime.InteropServices.COMException or ArgumentException or
-                                                   NotSupportedException or System.Security.SecurityException)
-                {
-                    item.Detail += " " + string.Format(CultureInfo.CurrentCulture, text("RecycleFailed"), exception.Message);
-                    Error = text("RecycleSomeFailed");
-                }
+                await RecycleItemAsync(item);
             }
         }
         finally
         {
             deleting = false;
+            OnPropertyChanged(nameof(CanClearCompleted));
             OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(CanDeleteOriginals));
+        }
+    }
+
+    private async Task RecycleItemAsync(Submission item)
+    {
+        try
+        {
+            await recycler.RecycleAsync(item.Path, item.OutputPath!, item.RecycleEvidence!);
+            item.OriginalRecycled = true;
+            string message = item.Preset != OptimizationPreset.Lossless
+                ? item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledLossyRemoval" : "OriginalRecycledLossy"
+                : item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledRemoval" : "OriginalRecycled";
+            string detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
+            item.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"), text("PresetResult" + item.Preset), detail);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           OperationCanceledException or System.ComponentModel.Win32Exception or
+                                           System.Runtime.InteropServices.COMException or ArgumentException or
+                                           NotSupportedException or System.Security.SecurityException)
+        {
+            item.Detail += " " + string.Format(CultureInfo.CurrentCulture, text("RecycleFailed"), exception.Message);
+            Error = text("RecycleSomeFailed");
         }
     }
 
@@ -306,6 +326,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                     submission.Status = text("Cancelled");
                     submission.Detail = text("CancelledDetail");
                     submission.IsCompleted = true;
+                    OnPropertyChanged(nameof(CanClearCompleted));
                     continue;
                 }
 
@@ -336,7 +357,26 @@ public sealed partial class MainPageViewModel : ObservableObject
                 long savings = Math.Max(0, result.OriginalBytes - result.ResultBytes);
                 double percentage = result.OriginalBytes > 0 ? 100.0 * savings / result.OriginalBytes : 0;
                 submission.Savings = string.Format(CultureInfo.CurrentCulture, text("SavingsFormat"), savings, percentage);
+                if (IsAccepting && submission.OutputOptions.SaveAsNewFile &&
+                    submission.OutputOptions.AutomaticallyRecycleOriginals && result.Status == OptimizationStatus.Optimized)
+                {
+                    if (submission.OutputPath is null || submission.RecycleEvidence is null)
+                    {
+                        submission.Detail += " " + text("RecycleEvidenceMissing");
+                        Error = text("RecycleSomeFailed");
+                    }
+                    else if (Submissions.Any(item => string.Equals(item.OutputPath, submission.Path, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        submission.Detail += " " + text("RecycleOutputProtected");
+                        Error = text("RecycleSomeFailed");
+                    }
+                    else
+                    {
+                        await RecycleItemAsync(submission);
+                    }
+                }
                 submission.IsCompleted = true;
+                OnPropertyChanged(nameof(CanClearCompleted));
             }
         }
         finally

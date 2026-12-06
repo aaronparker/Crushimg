@@ -27,9 +27,9 @@ The Images, Settings and About views share one window. Settings preserve metadat
 
 **Optimization level** defaults to Lossless. High quality and Smaller files are lossy: respectively, JPEG and WebP use quality 90 or 75, while PNG is quantized to at most 256 or 128 colors. PNG color reduction can visibly affect gradients and text; re-encoding an already lossy image can degrade it further. Quality settings do not guarantee visual fidelity or a smaller result. Alpha samples and required metadata must still be preserved or the image is skipped. Some PNG structures cannot be safely quantized and are skipped.
 
-Lossy replacement permanently changes the original without a backup. The app asks for confirmation before enabling the combination of lossy optimization and replacement, and remembers the confirmed setting. Select saving as a new file to retain the original.
+Lossy replacement permanently changes the original without a backup. The app asks for confirmation before enabling the combination of lossy optimization and replacement, and remembers the confirmed setting. Saving as a new file retains the original unless automatic recycling is enabled.
 
-After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths; changed originals or optimized files are skipped. Windows recycling is path-based, so another process can still replace an original after the check. If Windows warns that an item cannot be recycled, cancel the operation.
+After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths. Alternatively, enable **Automatically move originals to the Recycle Bin** in Output settings; it is off by default and applies to newly submitted files saved as new files. Changed originals or optimized files are skipped. Windows recycling is path-based, so another process can still replace an original after the check. If Windows warns that an item cannot be recycled, cancel the operation.
 
 The dismissible message banner appears on Images and Settings. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
 

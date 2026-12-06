@@ -8,6 +8,46 @@ namespace ImageOptimizer.App.Tests;
 public sealed class SubmissionQueueTests
 {
     [TestMethod]
+    public async Task ClearCompletedAvailabilityTracksProcessingRetryAndClearing()
+    {
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
+        List<bool> changes = [];
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.CanClearCompleted))
+            {
+                changes.Add(model.CanClearCompleted);
+            }
+        };
+
+        Assert.IsFalse(model.CanClearCompleted);
+        model.Submit(["first.png", "second.png"]);
+        Assert.IsFalse(model.CanClearCompleted);
+        optimizer.Complete();
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsTrue(model.CanClearCompleted);
+        CollectionAssert.Contains(changes, true);
+
+        model.ClearCompleted();
+        Assert.IsFalse(model.CanClearCompleted);
+        Assert.IsFalse(changes[^1]);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        Assert.IsTrue(model.CanClearCompleted);
+
+        model.Retry();
+        Assert.IsFalse(model.CanClearCompleted);
+        Assert.IsFalse(changes[^1]);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        Assert.IsTrue(model.CanClearCompleted);
+        model.ClearCompleted();
+        Assert.IsFalse(model.CanClearCompleted);
+        Assert.IsFalse(changes[^1]);
+    }
+
+    [TestMethod]
     [DataRow("image.PNG", "png.png")]
     [DataRow("image.jpg", "jpeg.png")]
     [DataRow("image.JPEG", "jpeg.png")]
@@ -151,11 +191,155 @@ public sealed class SubmissionQueueTests
         MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
         Assert.IsTrue(model.SaveAsNewFile);
         Assert.AreEqual("{name}-small", model.FilenameTemplate);
+        model.SaveAutomaticallyRecycleOriginals(true);
+        model.SaveOutputOptions(true, "{name}-other");
+        Assert.IsTrue(settings.Output.AutomaticallyRecycleOriginals);
         Assert.ThrowsExactly<ArgumentException>(() => model.SaveOutputOptions(true, "../{name}"));
         settings.FailSave = true;
+        Assert.ThrowsExactly<IOException>(() => model.SaveAutomaticallyRecycleOriginals(false));
+        Assert.IsTrue(model.AutomaticallyRecycleOriginals);
         Assert.ThrowsExactly<IOException>(() => model.SaveOutputOptions(false, "{name}-other"));
         Assert.IsTrue(model.SaveAsNewFile);
-        Assert.AreEqual("{name}-small", model.FilenameTemplate);
+        Assert.AreEqual("{name}-other", model.FilenameTemplate);
+    }
+
+    [TestMethod]
+    public async Task AutomaticRecycleCapturesSettingsAndWaitsForRecycling()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MemorySettings settings = new() { Output = new(true, OutputOptions.DefaultTemplate) };
+        MainPageViewModel model = new(optimizer, settings, Text, recycler);
+        string first = Path.GetFullPath("first.png");
+        string second = Path.GetFullPath("second.png");
+        model.SaveAutomaticallyRecycleOriginals(true);
+        model.Submit([first]);
+        model.SaveAutomaticallyRecycleOriginals(false);
+        model.Submit([second]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", first + ".new", Evidence()));
+        await recycler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsFalse(model.Submissions[0].IsCompleted);
+        Assert.IsFalse(model.WhenIdleAsync().IsCompleted);
+        model.ClearCompleted();
+        Assert.HasCount(2, model.Submissions);
+        recycler.Complete();
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", second + ".new", Evidence()));
+        await model.WhenIdleAsync();
+        CollectionAssert.AreEqual(new[] { first }, recycler.Paths);
+        Assert.IsTrue(model.Submissions[0].OriginalRecycled);
+        Assert.IsFalse(model.Submissions[1].OriginalRecycled);
+        Assert.IsTrue(model.CanDeleteOriginals);
+    }
+
+    [TestMethod]
+    public async Task AutomaticRecycleFailureIsReportedAndOriginalRemainsEligible()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings { Output = new(true, OutputOptions.DefaultTemplate, true) }, Text, recycler);
+        string first = Path.GetFullPath("first.png");
+        model.Submit([first]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", first + ".new", Evidence()));
+        await recycler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        recycler.Fail(new IOException("changed"));
+        await model.WhenIdleAsync();
+        Assert.IsFalse(model.Submissions[0].OriginalRecycled);
+        StringAssert.Contains(model.Submissions[0].Detail, "changed");
+        Assert.AreEqual("RecycleSomeFailed", model.Error);
+        Assert.IsTrue(model.CanDeleteOriginals);
+    }
+
+    [TestMethod]
+    public async Task AutomaticRecycleSkipsOtherResultsAndReportsMissingEvidence()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings { Output = new(true, OutputOptions.DefaultTemplate, true) }, Text, recycler);
+        string first = Path.GetFullPath("first.png");
+        string second = Path.GetFullPath("second.png");
+        model.Submit([first, second]);
+        optimizer.Complete(new(OptimizationStatus.NotSmaller, 100, 100, "Not smaller"));
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", second + ".new"));
+        await model.WhenIdleAsync();
+        Assert.IsEmpty(recycler.Paths);
+        StringAssert.Contains(model.Submissions[1].Detail, "RecycleEvidenceMissing");
+        Assert.AreEqual("RecycleSomeFailed", model.Error);
+    }
+
+    [TestMethod]
+    public async Task AutomaticRecycleProtectsAnotherResultsOutput()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings { Output = new(true, OutputOptions.DefaultTemplate) }, Text, recycler);
+        string first = Path.GetFullPath("first.png");
+        string second = Path.GetFullPath("first-optimized.png");
+        model.Submit([first]);
+        model.SaveAutomaticallyRecycleOriginals(true);
+        model.Submit([second]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", second, Evidence()));
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        optimizer.Complete(new(OptimizationStatus.Optimized, 80, 60, "Saved", second + ".new", Evidence()));
+        await model.WhenIdleAsync();
+        Assert.IsEmpty(recycler.Paths);
+        StringAssert.Contains(model.Submissions[1].Detail, "RecycleOutputProtected");
+        Assert.AreEqual("RecycleSomeFailed", model.Error);
+    }
+
+    [TestMethod]
+    public async Task AutomaticRecycleDoesNotRunForReplacementOrDuringShutdown()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings { Output = new(false, OutputOptions.DefaultTemplate, true) }, Text, recycler);
+        model.Submit(["first.png"]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", "first-new.png", Evidence()));
+        await model.WhenIdleAsync();
+        model.SaveOutputOptions(true, OutputOptions.DefaultTemplate);
+        model.Submit(["second.png"]);
+        Task stopped = model.StopAsync();
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", "second-new.png", Evidence()));
+        await stopped;
+        Assert.IsEmpty(recycler.Paths);
+    }
+
+    [TestMethod]
+    public async Task ClosingWaitsForAutomaticRecyclingAlreadyInProgress()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings { Output = new(true, OutputOptions.DefaultTemplate, true) }, Text, recycler);
+        string path = Path.GetFullPath("first.png");
+        model.Submit([path]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", path + ".new", Evidence()));
+        await recycler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Task stopped = model.StopAsync();
+        Assert.IsFalse(stopped.IsCompleted);
+        recycler.Complete();
+        await stopped;
+        Assert.IsTrue(model.Submissions[0].OriginalRecycled);
+    }
+
+    [TestMethod]
+    public async Task RetryUsesCurrentAutomaticRecycleSetting()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings { Output = new(true, OutputOptions.DefaultTemplate) }, Text, recycler);
+        string path = Path.GetFullPath("retry.png");
+        model.Submit([path]);
+        optimizer.Complete(new(OptimizationStatus.NotSmaller, 100, 100, "Not smaller"));
+        await model.WhenIdleAsync();
+        model.SaveAutomaticallyRecycleOriginals(true);
+        model.Retry();
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", path + ".new", Evidence()));
+        await recycler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        recycler.Complete();
+        await model.WhenIdleAsync();
+        CollectionAssert.AreEqual(new[] { path }, recycler.Paths);
+        Assert.IsTrue(model.Submissions[0].OriginalRecycled);
     }
 
     [TestMethod]
@@ -196,6 +380,14 @@ public sealed class SubmissionQueueTests
         ControlledRecycler recycler = new();
         MemorySettings settings = new() { Output = new(true, OutputOptions.DefaultTemplate) };
         MainPageViewModel model = new(optimizer, settings, Text, recycler);
+        List<bool> clearAvailability = [];
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.CanClearCompleted))
+            {
+                clearAvailability.Add(model.CanClearCompleted);
+            }
+        };
         string first = Path.GetFullPath("original.jpg");
         string second = Path.GetFullPath("not-smaller.png");
         model.Submit([first, second]);
@@ -211,11 +403,15 @@ public sealed class SubmissionQueueTests
         Assert.AreEqual(first, eligible[0].Path);
         Task deletion = model.DeleteOriginalsAsync(eligible);
         Assert.IsFalse(model.CanDeleteOriginals);
+        Assert.IsFalse(model.CanClearCompleted);
+        Assert.IsFalse(clearAvailability[^1]);
         model.ClearCompleted();
         model.Submit(["another.png"]);
         Assert.HasCount(2, model.Submissions);
         recycler.Complete();
         await deletion;
+        Assert.IsTrue(model.CanClearCompleted);
+        Assert.IsTrue(clearAvailability[^1]);
         Assert.IsTrue(eligible[0].OriginalRecycled);
         Assert.IsFalse(model.CanDeleteOriginals);
         CollectionAssert.AreEqual(new[] { first }, recycler.Paths);
@@ -318,10 +514,12 @@ public sealed class SubmissionQueueTests
     private sealed class ControlledRecycler : IOriginalRecycler
     {
         private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public List<string> Paths { get; } = [];
         public Task RecycleAsync(string original, string output, RecycleEvidence evidence)
         {
             Paths.Add(original);
+            Started.TrySetResult();
             return completion.Task;
         }
         public void Complete() => completion.SetResult();

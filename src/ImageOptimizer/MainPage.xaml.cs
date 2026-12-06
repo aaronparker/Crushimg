@@ -377,4 +377,24 @@ public sealed partial class MainPage : Page
             FilenameTemplateBox.Text = ViewModel.FilenameTemplate;
         }
     }
+
+    private void OnAutoRecycleToggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveAutomaticallyRecycleOriginals(AutoRecycleToggle.IsOn);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            updatingToggle = true;
+            AutoRecycleToggle.IsOn = ViewModel.AutomaticallyRecycleOriginals;
+            updatingToggle = false;
+        }
+    }
 }
