@@ -144,6 +144,43 @@ public static class ImageOptimizerUiFixture
         if ($tree.Contains('AboutNavigation')) { throw 'The separate About navigation item is still present.' }
         Save-Screenshot '03-settings-about.png'
     }
+    Test-Ui 'Settings cards are centered and clear of the scrollbar' {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ImageOptimizerUiWindow
+{
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+}
+'@
+        $window = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json) |
+            Where-Object { [string]$_.hwnd -eq $script:hwnd } | Select-Object -First 1
+        $inspection = Invoke-Ui @('inspect', '--json') | ConvertFrom-Json
+        $scale = [double]$inspection.windows[0].scale
+        if (-not $window -or $scale -le 0) { throw 'Unable to determine window size and DPI.' }
+        try {
+            $width = [int](1100 * $scale)
+            if (-not [ImageOptimizerUiWindow]::SetWindowPos([IntPtr]::new([long]$script:hwnd), [IntPtr]::Zero, 0, 0, $width, $window.height, 0x16)) {
+                throw 'Unable to resize the window.'
+            }
+            Invoke-Ui @('invoke', 'SettingsItem')
+            $panel = (Invoke-Ui @('get-property', 'SettingsPanel', '--json') | ConvertFrom-Json).element
+            $card = (Invoke-Ui @('get-property', 'AppThemeSection', '--json') | ConvertFrom-Json).element
+            if (-not $panel -or -not $card -or $panel.width -le 0 -or $card.width -le 0) {
+                throw 'Settings layout bounds are unavailable.'
+            }
+            $left = $card.x - $panel.x
+            $right = $panel.x + $panel.width - $card.x - $card.width
+            if ([Math]::Abs($left - $right) -gt 2 * $scale -or $right -lt 11 * $scale) {
+                throw "Settings card margins are unbalanced or too narrow: left=$left, right=$right."
+            }
+        } finally {
+            if (-not [ImageOptimizerUiWindow]::SetWindowPos([IntPtr]::new([long]$script:hwnd), [IntPtr]::Zero, 0, 0, $window.width, $window.height, 0x16)) {
+                throw 'Unable to restore the window size.'
+            }
+        }
+    }
     Test-Ui 'Settings in the same window and default metadata preservation' {
         Invoke-Ui @('invoke', 'SettingsItem')
         Invoke-Ui @('invoke', 'MetadataSection', '--action', 'expand')
