@@ -605,7 +605,8 @@ internal static class CandidateVerifier
                     return false;
                 }
 
-                result.Metadata.Add(new MetadataEntry(data.Slice(offset, total).ToArray(), false));
+                bool removable = type.SequenceEqual("EXIF"u8) || type.SequenceEqual("XMP "u8);
+                result.Metadata.Add(new MetadataEntry(data.Slice(offset, total).ToArray(), removable));
             }
             else
             {

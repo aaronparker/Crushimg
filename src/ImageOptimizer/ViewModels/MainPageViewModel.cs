@@ -111,8 +111,10 @@ public sealed partial class MainPageViewModel : ObservableObject
     private MetadataPolicy MetadataPolicyForPath(string path)
     {
         string extension = System.IO.Path.GetExtension(path);
-        bool remove = extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? RemovePngMetadata :
-            extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+        bool remove = extension.Equals(".png", StringComparison.OrdinalIgnoreCase) || extension.Equals(".apng", StringComparison.OrdinalIgnoreCase)
+            ? RemovePngMetadata :
+            extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".mpo", StringComparison.OrdinalIgnoreCase)
                 ? RemoveJpegMetadata : false;
         return remove ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve;
     }

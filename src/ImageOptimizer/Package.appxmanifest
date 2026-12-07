@@ -71,8 +71,10 @@
             <uap:Logo>Assets\OpenWithLogo.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.png</uap:FileType>
+              <uap:FileType>.apng</uap:FileType>
               <uap:FileType>.jpg</uap:FileType>
               <uap:FileType>.jpeg</uap:FileType>
+              <uap:FileType>.mpo</uap:FileType>
               <uap:FileType>.webp</uap:FileType>
             </uap:SupportedFileTypes>
             <uap2:SupportedVerbs>

@@ -57,7 +57,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             }
 
             string extension = Path.GetExtension(path).ToUpperInvariant();
-            if (extension is not (".PNG" or ".JPG" or ".JPEG" or ".WEBP"))
+            if (extension is not (".PNG" or ".APNG" or ".JPG" or ".JPEG" or ".MPO" or ".WEBP"))
             {
                 return Result(OptimizationStatus.Unsupported, length, "Extension");
             }
@@ -109,8 +109,85 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             cancellationToken.ThrowIfCancellationRequested();
 
             bool webp = extension == ".WEBP";
-            bool png = extension == ".PNG";
+            bool png = extension is ".PNG" or ".APNG";
             ImageFormat imageFormat = webp ? ImageFormat.WebP : png ? ImageFormat.Png : ImageFormat.Jpeg;
+            if (!webp && !png && MpfJpegOptimizer.HasMpf(data))
+            {
+                if (!MpfJpegOptimizer.TryOptimize(data, metadataPolicy, preset, cancellationToken,
+                    out byte[]? multiPictureCandidate, out OptimizationStatus failureStatus, out string failureDetail) ||
+                    multiPictureCandidate is null)
+                {
+                    return Result(failureStatus, length, failureDetail);
+                }
+
+                if (multiPictureCandidate.Length >= data.Length)
+                {
+                    return Result(OptimizationStatus.NotSmaller, length,
+                        preset == OptimizationPreset.Lossless ? "NotSmaller" : "NotSmallerLossy");
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (outputOptions.SaveAsNewFile)
+                {
+                    return PublishNewFile(path, data, multiPictureCandidate, identity, metadataPolicy,
+                        outputOptions.FilenameTemplate, cancellationToken, preset);
+                }
+
+                source.Dispose();
+                return Publish(path, data, multiPictureCandidate, identity, metadataPolicy, cancellationToken, preset);
+            }
+
+            if (webp && IsAnimatedWebP(data))
+            {
+                if (!AnimatedWebPOptimizer.TryOptimize(data, metadataPolicy, preset, cancellationToken,
+                    out byte[]? animatedCandidate, out OptimizationStatus failureStatus, out string failureDetail) ||
+                    animatedCandidate is null)
+                {
+                    return Result(failureStatus, length, failureDetail);
+                }
+
+                if (animatedCandidate.Length >= data.Length)
+                {
+                    return Result(OptimizationStatus.NotSmaller, length,
+                        preset == OptimizationPreset.Lossless ? "NotSmaller" : "NotSmallerLossy");
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (outputOptions.SaveAsNewFile)
+                {
+                    return PublishNewFile(path, data, animatedCandidate, identity, metadataPolicy,
+                        outputOptions.FilenameTemplate, cancellationToken, preset);
+                }
+
+                source.Dispose();
+                return Publish(path, data, animatedCandidate, identity, metadataPolicy, cancellationToken, preset);
+            }
+
+            if (png && ApngOptimizer.IsApng(data))
+            {
+                if (!ApngOptimizer.TryOptimize(data, metadataPolicy, preset, cancellationToken,
+                    out byte[]? animatedCandidate, out OptimizationStatus failureStatus, out string failureDetail) ||
+                    animatedCandidate is null)
+                {
+                    return Result(failureStatus, length, failureDetail);
+                }
+
+                if (animatedCandidate.Length >= data.Length)
+                {
+                    return Result(OptimizationStatus.NotSmaller, length,
+                        preset == OptimizationPreset.Lossless ? "NotSmaller" : "NotSmallerLossy");
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (outputOptions.SaveAsNewFile)
+                {
+                    return PublishNewFile(path, data, animatedCandidate, identity, metadataPolicy,
+                        outputOptions.FilenameTemplate, cancellationToken, preset);
+                }
+
+                source.Dispose();
+                return Publish(path, data, animatedCandidate, identity, metadataPolicy, cancellationToken, preset);
+            }
             uint width;
             uint height;
             if (webp)
@@ -120,11 +197,6 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                     BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) != data.Length - 8)
                 {
                     return Result(OptimizationStatus.Failed, length, "Invalid");
-                }
-
-                if (IsAnimatedWebP(data))
-                {
-                    return Result(OptimizationStatus.Unsupported, length, "Animated");
                 }
 
                 if (!CandidateVerifier.TryGetDimensions(data, imageFormat, out width, out height))

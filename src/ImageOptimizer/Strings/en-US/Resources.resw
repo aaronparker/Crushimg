@@ -10,7 +10,7 @@
   <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
   <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
-  <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG, JPEG or WebP files anywhere in this window, or open files to start immediately.</value></data>
+  <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG/APNG, JPEG/MPO or WebP files anywhere in this window, or open files to start immediately.</value></data>
   <data name="OpenFiles.Label" xml:space="preserve"><value>Open files</value></data>
   <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
   <data name="ClearCompleted.Label" xml:space="preserve"><value>Clear completed</value></data>
@@ -47,13 +47,13 @@
   <data name="OptimizationSection.Description" xml:space="preserve"><value>Change the level of image compression</value></data>
   <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>
   <data name="MetadataSection.Header" xml:space="preserve"><value>Metadata</value></data>
-  <data name="MetadataSection.Description" xml:space="preserve"><value>Preserving metadata is recommended. Choose which image metadata to remove.</value></data>
+  <data name="MetadataSection.Description" xml:space="preserve"><value>Preserving metadata is recommended. Essential animation and multi-image data is always kept; metadata inside secondary JPEG images is not removed.</value></data>
   <data name="MetadataSection.AutomationProperties.Name" xml:space="preserve"><value>Metadata</value></data>
   <data name="PngMetadataCard.Header" xml:space="preserve"><value>Strip PNG metadata</value></data>
-  <data name="PngMetadataCard.Description" xml:space="preserve"><value>Removes color profiles, gamma, DPI, text, EXIF and XMP; transparency is kept. Colors or orientation may change.</value></data>
+  <data name="PngMetadataCard.Description" xml:space="preserve"><value>Removes supported color profiles, gamma, DPI, text, EXIF and XMP from PNG/APNG files; transparency and animation are kept. Colors or orientation may change.</value></data>
   <data name="PngMetadataCard.AutomationProperties.Name" xml:space="preserve"><value>Strip PNG metadata</value></data>
   <data name="JpegMetadataCard.Header" xml:space="preserve"><value>Strip JPEG metadata</value></data>
-  <data name="JpegMetadataCard.Description" xml:space="preserve"><value>Removes EXIF (including GPS and orientation), XMP, color profiles and comments. JFIF and Adobe markers are kept; colors or orientation may change.</value></data>
+  <data name="JpegMetadataCard.Description" xml:space="preserve"><value>Removes supported EXIF (including GPS and orientation), XMP, color profiles and comments. Essential multi-image and auxiliary interpretation data is kept. Secondary JPEG images and their metadata remain unchanged; colors or orientation may change.</value></data>
   <data name="JpegMetadataCard.AutomationProperties.Name" xml:space="preserve"><value>Strip JPEG metadata</value></data>
   <data name="OutputSection.Header" xml:space="preserve"><value>Output</value></data>
   <data name="OutputSection.Description" xml:space="preserve"><value>Save optimized images as new files</value></data>
@@ -91,7 +91,7 @@
   <data name="JpegMetadataToggle.OnContent" xml:space="preserve"><value>On</value></data>
   <data name="JpegMetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Strip JPEG metadata</value></data>
   <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
-  <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>
+  <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG/APNG, JPEG/MPO and WebP image files, including supported animations and multi-image containers.</value></data>
   <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>

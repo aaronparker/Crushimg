@@ -111,13 +111,15 @@ public sealed class SubmissionQueueTests
         ControlledOptimizer optimizer = new();
         MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
         model.SaveMetadataOptions(png, jpeg);
-        model.Submit(["image.PNG", "image.jpg", "image.JPEG", "image.webp"]);
+        model.Submit(["image.PNG", "image.APNG", "image.jpg", "image.JPEG", "image.MPO", "image.webp"]);
         model.SaveMetadataOptions(!png, !jpeg);
 
         CollectionAssert.AreEqual(
             new[]
             {
                 png ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                png ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                jpeg ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
                 jpeg ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
                 jpeg ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
                 MetadataPolicy.Preserve

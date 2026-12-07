@@ -60,7 +60,7 @@ public sealed partial class MainPage : Page
         try
         {
             FileOpenPicker picker = new(App.MainWindow.AppWindow.Id);
-            foreach (string extension in new[] { ".png", ".jpg", ".jpeg", ".webp" })
+            foreach (string extension in new[] { ".png", ".apng", ".jpg", ".jpeg", ".mpo", ".webp" })
             {
                 picker.FileTypeFilter.Add(extension);
             }

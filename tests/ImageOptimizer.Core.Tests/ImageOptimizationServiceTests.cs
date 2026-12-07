@@ -579,74 +579,196 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
-    public async Task AnimatedPngIsSkipped()
+    public async Task AnimatedPngIsOptimizedWithoutChangingFrameControls()
     {
         string path = Path.Combine(directory, "animated.png");
-        byte[] png;
-        using (MagickImage image = new(MagickColors.Red, 4, 4))
-        {
-            png = image.ToByteArray(MagickFormat.Png);
-        }
-
-        using MemoryStream output = new();
-        output.Write(png.AsSpan(0, 33));
-        WriteChunk(output, "acTL", [0, 0, 0, 2, 0, 0, 0, 0]);
-        byte[] frame = new byte[26];
-        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(4), 4);
-        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(8), 4);
-        frame[21] = 1;
-        frame[23] = 10;
-        WriteChunk(output, "fcTL", frame);
-        int position = 33;
-        byte[]? compressed = null;
-        while (position < png.Length)
-        {
-            int size = (int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(position));
-            string type = Encoding.ASCII.GetString(png, position + 4, 4);
-            if (type == "IDAT")
-            {
-                compressed = png.AsSpan(position + 8, size).ToArray();
-            }
-
-            if (type == "IEND")
-            {
-                break;
-            }
-
-            output.Write(png.AsSpan(position, size + 12));
-            position += size + 12;
-        }
-
-        Assert.IsNotNull(compressed);
-        BinaryPrimitives.WriteUInt32BigEndian(frame, 1);
-        WriteChunk(output, "fcTL", frame);
-        byte[] secondFrame = new byte[compressed.Length + 4];
-        BinaryPrimitives.WriteUInt32BigEndian(secondFrame, 2);
-        compressed.CopyTo(secondFrame, 4);
-        WriteChunk(output, "fdAT", secondFrame);
-        WriteChunk(output, "IEND", []);
-        File.WriteAllBytes(path, output.ToArray());
-        byte[] before = File.ReadAllBytes(path);
+        byte[] before = CreateAnimatedPng(MagickColors.Red, MagickColors.Blue, 128, 128);
+        File.WriteAllBytes(path, before);
         OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
-        Assert.AreEqual(OptimizationStatus.Unsupported, result.Status, result.Detail);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] after = File.ReadAllBytes(path);
+        Assert.IsTrue(after.Length < before.Length);
+        CollectionAssert.AreEqual(ReadAnimationControlChunks(before), ReadAnimationControlChunks(after));
+    }
+
+    [TestMethod]
+    public async Task AnimatedPngPreservesSeparateFallbackAndPartialFrameControls()
+    {
+        string path = Path.Combine(directory, "animated-fallback.png");
+        byte[] before = CreateAnimatedPngWithFallback();
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] after = File.ReadAllBytes(path);
+        Assert.IsTrue(after.Length < before.Length);
+        CollectionAssert.AreEqual(ReadAnimationControlChunks(before), ReadAnimationControlChunks(after));
+        Assert.IsTrue(HasSeparateFallback(before));
+        Assert.IsTrue(HasSeparateFallback(after));
+    }
+
+    [TestMethod]
+    public async Task AnimatedPngLossyOptimizationPreservesSeparateFallbackAndFrameControls()
+    {
+        string path = Path.Combine(directory, "animated-fallback-lossy.png");
+        byte[] before = CreateAnimatedPngWithFallback();
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        CollectionAssert.AreEqual(ReadAnimationControlChunks(before), ReadAnimationControlChunks(candidate));
+        Assert.IsTrue(HasSeparateFallback(candidate));
+    }
+
+    [TestMethod]
+    public async Task AnimatedPngMetadataRemovalKeepsAnimationChunks()
+    {
+        string path = Path.Combine(directory, "animated-metadata.png");
+        byte[] before = CreateAnimatedPng(MagickColors.Red, MagickColors.Blue, 128, 128, includeText: true);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized"));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        CollectionAssert.AreEqual(ReadAnimationControlChunks(before), ReadAnimationControlChunks(candidate));
+        Assert.IsFalse(HasPngChunk(candidate, "tEXt"));
+    }
+
+    [TestMethod]
+    public async Task AnimatedPngOverAggregatePixelBudgetIsRejectedBeforeDecode()
+    {
+        foreach ((string name, byte[] before) in new[]
+        {
+            ("over-budget-frames.png", CreateOverBudgetAnimatedPng()),
+            ("over-budget-fallback.png", CreateOverBudgetFallbackApng())
+        })
+        {
+            string path = Path.Combine(directory, name);
+            File.WriteAllBytes(path, before);
+            OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+            Assert.AreEqual(OptimizationStatus.Unsupported, result.Status, result.Detail);
+            Assert.AreEqual("The file exceeds the input size or image dimension limit.", result.Detail);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        }
+    }
+
+    [TestMethod]
+    public async Task AnimatedWebPIsOptimizedWithoutChangingAnimationControls()
+    {
+        string path = Path.Combine(directory, "animated.webp");
+        byte[] file = CreateAnimatedWebP();
+        File.WriteAllBytes(path, file);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        CollectionAssert.AreEqual(file, File.ReadAllBytes(path));
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < file.Length);
+        CollectionAssert.AreEqual(ReadWebPAnimationControlChunks(file), ReadWebPAnimationControlChunks(candidate));
+        CollectionAssert.AreEqual(new[] { "VP8L", "VP8 " }, ReadWebPFrameEncodingTypes(file));
+    }
+
+    [TestMethod]
+    public async Task AnimatedWebPMetadataRemovalKeepsControlsAndClearsXmpFlag()
+    {
+        string path = Path.Combine(directory, "animated-metadata.webp");
+        byte[] before = CreateAnimatedWebP(includeXmp: true);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        CollectionAssert.AreEqual(ReadWebPAnimationControlChunks(before), ReadWebPAnimationControlChunks(candidate));
+        Assert.IsFalse(HasWebPChunk(candidate, "XMP "));
+        byte flags = ReadWebPChunk(candidate, "VP8X")![0];
+        Assert.AreEqual(0, flags & 0x0c);
+        Assert.AreEqual(0x12, flags & 0x12);
+    }
+
+    [TestMethod]
+    public async Task AnimatedWebPWithInvalidFrameFlagsIsRejectedWithoutModification()
+    {
+        string path = Path.Combine(directory, "bad-animation.webp");
+        byte[] before = CreateAnimatedWebP();
+        int frameOffset = FindWebPChunk(before, "ANMF");
+        before[frameOffset + 8 + 15] |= 0x80;
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Failed, result.Status, result.Detail);
         CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
     }
 
     [TestMethod]
-    public async Task AnimatedWebPIsSkipped()
+    public async Task MpfJpegOptimizesPrimaryAndPreservesSecondaryImageBytes()
     {
-        string path = Path.Combine(directory, "animated.webp");
-        byte[] file =
-        [
-            0x52, 0x49, 0x46, 0x46, 0x1c, 0, 0, 0, 0x57, 0x45, 0x42, 0x50,
-            0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            0x41, 0x4e, 0x49, 0x4d, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0
-        ];
-        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(4), (uint)file.Length - 8);
-        File.WriteAllBytes(path, file);
+        string path = Path.Combine(directory, "multi-picture.jpg");
+        byte[] secondary = CreateJpeg(MagickColors.Gray, 48, 48);
+        byte[] before = CreateMpfJpeg(CreateRandomJpeg(256, 256, 1729), secondary);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+        for (int entryIndex = 0; entryIndex < 2; entryIndex++)
+        {
+            int tableEntry = 6 + 54 + entryIndex * 16;
+            CollectionAssert.AreEqual(before.AsSpan(tableEntry, 4).ToArray(),
+                candidate.AsSpan(tableEntry, 4).ToArray());
+            CollectionAssert.AreEqual(before.AsSpan(tableEntry + 12, 4).ToArray(),
+                candidate.AsSpan(tableEntry + 12, 4).ToArray());
+        }
+    }
+
+    [TestMethod]
+    public async Task MpfJpegWithOutOfBoundsSecondaryOffsetIsRejectedWithoutModification()
+    {
+        string path = Path.Combine(directory, "bad-multi-picture.jpg");
+        byte[] before = CreateMpfJpeg(CreateJpeg(MagickColors.Red, 48, 48),
+            CreateJpeg(MagickColors.Gray, 24, 24));
+        BinaryPrimitives.WriteUInt32LittleEndian(before.AsSpan(84, 4), uint.MaxValue);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        Assert.AreEqual(OptimizationStatus.Failed, result.Status, result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task MpfJpegMetadataRemovalDoesNotChangeSecondaryMetadataBytes()
+    {
+        string path = Path.Combine(directory, "multi-picture-metadata.jpg");
+        byte[] secondary = CreateJpegWithComment(MagickColors.Gray, 48, 48, "secondary metadata stays opaque");
+        byte[] before = CreateMpfJpeg(CreateRandomJpeg(256, 256, 1729, "primary comment removed"), secondary);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized"), OptimizationPreset.SmallerFiles);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+    }
+
+    [TestMethod]
+    public async Task MpfJpegAggregatePixelBudgetIncludesSecondaryImages()
+    {
+        string path = Path.Combine(directory, "over-budget-multi-picture.jpg");
+        byte[] before = CreateMpfJpeg(CreateJpeg(MagickColors.Red, 24, 24),
+            CreateJpeg(MagickColors.Gray, 24, 24));
+        SetJpegFrameDimensions(before, 0, 5000, 4200);
+        int primarySize = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(before.AsSpan(6 + 54 + 4, 4)));
+        int secondaryStart = primarySize;
+        SetJpegFrameDimensions(before, secondaryStart, 5000, 4200);
+        Assert.AreEqual((5000, 4200), ReadJpegFrameDimensions(before, 0));
+        Assert.AreEqual((5000, 4200), ReadJpegFrameDimensions(before, secondaryStart));
+        File.WriteAllBytes(path, before);
         OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
         Assert.AreEqual(OptimizationStatus.Unsupported, result.Status, result.Detail);
-        CollectionAssert.AreEqual(file, File.ReadAllBytes(path));
+        Assert.AreEqual("The file exceeds the input size or image dimension limit.", result.Detail);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
     }
 
     private static void WriteChunk(Stream stream, string name, byte[] payload)
@@ -669,6 +791,615 @@ public sealed class ImageOptimizationServiceTests
 
         BinaryPrimitives.WriteUInt32BigEndian(length, ~crc);
         stream.Write(length);
+    }
+
+    private static byte[] CreateAnimatedPng(MagickColor firstColor, MagickColor secondColor, uint width, uint height,
+        bool includeText = false)
+    {
+        byte[] first = CreateUncompressedPng(firstColor, width, height);
+        byte[] second = CreateUncompressedPng(secondColor, width, height);
+        using MemoryStream output = new();
+        output.Write(first.AsSpan(0, 33));
+        WritePngChunksBeforeData(output, first);
+        if (includeText)
+        {
+            WriteChunk(output, "tEXt", Encoding.ASCII.GetBytes("Comment\0synthetic test metadata"));
+        }
+
+        WriteChunk(output, "acTL", [0, 0, 0, 2, 0, 0, 0, 0]);
+        WriteChunk(output, "fcTL", CreateFrameControl(0, width, height, 1, 100, 1, 0));
+        WriteChunk(output, "IDAT", ReadPngImageData(first));
+        WriteChunk(output, "fcTL", CreateFrameControl(1, width, height, 7, 100, 2, 1));
+        byte[] frameData = ReadPngImageData(second);
+        byte[] frame = new byte[frameData.Length + 4];
+        BinaryPrimitives.WriteUInt32BigEndian(frame, 2);
+        frameData.CopyTo(frame, 4);
+        WriteChunk(output, "fdAT", frame);
+        WriteChunk(output, "IEND", []);
+        return output.ToArray();
+    }
+
+    private static byte[] CreateOverBudgetAnimatedPng()
+    {
+        const uint width = 5000;
+        const uint height = 4001;
+        using MemoryStream output = new();
+        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, width);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = 2;
+        WriteChunk(output, "IHDR", header);
+        WriteChunk(output, "acTL", [0, 0, 0, 2, 0, 0, 0, 0]);
+        WriteChunk(output, "fcTL", CreateFrameControl(0, width, height, 1, 100, 0, 0));
+        WriteChunk(output, "IDAT", []);
+        WriteChunk(output, "fcTL", CreateFrameControl(1, width, height, 1, 100, 0, 0));
+        WriteFrameData(output, 2, [0]);
+        WriteChunk(output, "IEND", []);
+        return output.ToArray();
+    }
+
+    private static byte[] CreateOverBudgetFallbackApng()
+    {
+        const uint width = 4000;
+        const uint height = 3400;
+        using MemoryStream output = new();
+        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        byte[] header = new byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, width);
+        BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = 2;
+        WriteChunk(output, "IHDR", header);
+        WriteChunk(output, "acTL", [0, 0, 0, 2, 0, 0, 0, 0]);
+        WriteChunk(output, "IDAT", []);
+        WriteChunk(output, "fcTL", CreateFrameControl(0, width, height, 1, 100, 0, 0));
+        WriteFrameData(output, 1, [0]);
+        WriteChunk(output, "fcTL", CreateFrameControl(2, width, height, 1, 100, 1, 0));
+        WriteFrameData(output, 3, [0]);
+        WriteChunk(output, "IEND", []);
+        return output.ToArray();
+    }
+
+    private static byte[] CreateAnimatedPngWithFallback()
+    {
+        byte[] fallback = CreateUncompressedPng(MagickColors.Red, 128, 128);
+        byte[] firstFrame = CreateUncompressedPng(MagickColors.Blue, 64, 64);
+        byte[] secondFrame = CreateUncompressedPng(MagickColors.Green, 64, 64);
+        using MemoryStream output = new();
+        output.Write(fallback.AsSpan(0, 33));
+        WritePngChunksBeforeData(output, fallback);
+        WriteChunk(output, "acTL", [0, 0, 0, 2, 0, 0, 0, 1]);
+        WriteChunk(output, "IDAT", ReadPngImageData(fallback));
+        WriteChunk(output, "fcTL", CreateFrameControl(0, 64, 64, 3, 200, 1, 0, 0, 0));
+        WriteFrameData(output, 1, ReadPngImageData(firstFrame));
+        WriteChunk(output, "fcTL", CreateFrameControl(2, 64, 64, 1, 0, 2, 1, 64, 64));
+        WriteFrameData(output, 3, ReadPngImageData(secondFrame));
+        WriteChunk(output, "IEND", []);
+        return output.ToArray();
+    }
+
+    private static void WriteFrameData(Stream output, uint sequence, byte[] compressed)
+    {
+        byte[] payload = new byte[compressed.Length + 4];
+        BinaryPrimitives.WriteUInt32BigEndian(payload, sequence);
+        compressed.CopyTo(payload, 4);
+        WriteChunk(output, "fdAT", payload);
+    }
+
+    private static byte[] CreateAnimatedWebP(bool includeXmp = false)
+    {
+        byte[] first = CreateRandomLosslessWebPFrame(128, 128, 1729, alpha: true);
+        byte[] second = CreateRandomLossyWebPFrame(128, 128, 9182);
+        using MemoryStream output = new();
+        output.Write("RIFF"u8);
+        output.Write(new byte[4]);
+        output.Write("WEBP"u8);
+        byte[] header = new byte[10];
+        header[0] = (byte)(0x12 | (includeXmp ? 0x04 : 0));
+        WriteUInt24LittleEndian(header.AsSpan(4, 3), 127);
+        WriteUInt24LittleEndian(header.AsSpan(7, 3), 127);
+        WriteWebPChunk(output, "VP8X", header);
+        WriteWebPChunk(output, "ANIM", [0x11, 0x22, 0x33, 0x44, 4, 0]);
+        WriteWebPFrame(output, first, 1, 0x02);
+        WriteWebPFrame(output, second, 7, 0x01);
+        if (includeXmp)
+        {
+            WriteWebPChunk(output, "XMP ", Enumerable.Repeat((byte)'x', 64 * 1024).ToArray());
+        }
+
+        byte[] result = output.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)result.Length - 8);
+        return result;
+    }
+
+    private static byte[] CreateRandomLosslessWebPFrame(uint width, uint height, uint seed, bool alpha = false)
+    {
+        using MagickImage image = new(alpha ? MagickColors.Transparent : MagickColors.Black, width, height);
+        image.Depth = 8;
+        using (IPixelCollection<ushort> pixels = image.GetPixels())
+        {
+            uint random = seed;
+            for (int y = 0; y < (int)height; y++)
+            {
+                for (int x = 0; x < (int)width; x++)
+                {
+                    random = unchecked(random * 1664525 + 1013904223);
+                    ushort red = (ushort)((random >> 24) * 257);
+                    ushort green = (ushort)(((random >> 16) & 255) * 257);
+                    ushort blue = (ushort)(((random >> 8) & 255) * 257);
+                    if (alpha)
+                    {
+                        ushort opacity = (ushort)((x + y) % 5 == 0 ? 0 : 65535);
+                        pixels.SetPixel(x, y, [red, green, blue, opacity]);
+                    }
+                    else
+                    {
+                        pixels.SetPixel(x, y, [red, green, blue]);
+                    }
+                }
+            }
+        }
+
+        return image.ToByteArray(new WebPWriteDefines { Lossless = true, Exact = true, Method = 0 });
+    }
+
+    private static byte[] CreateRandomLossyWebPFrame(uint width, uint height, uint seed)
+    {
+        using MagickImage image = new(MagickColors.Black, width, height);
+        image.Depth = 8;
+        using (IPixelCollection<ushort> pixels = image.GetPixels())
+        {
+            uint random = seed;
+            for (int y = 0; y < (int)height; y++)
+            {
+                for (int x = 0; x < (int)width; x++)
+                {
+                    random = unchecked(random * 1664525 + 1013904223);
+                    pixels.SetPixel(x, y, [(ushort)((random >> 24) * 257),
+                        (ushort)(((random >> 16) & 255) * 257), (ushort)(((random >> 8) & 255) * 257)]);
+                }
+            }
+        }
+
+        image.Quality = 100;
+        return image.ToByteArray(new WebPWriteDefines { Lossless = false, Exact = true, AlphaQuality = 100, Method = 0 });
+    }
+
+    private static string[] ReadWebPFrameEncodingTypes(byte[] webp)
+    {
+        List<string> types = [];
+        int offset = 12;
+        while (offset <= webp.Length - 8)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(offset + 4, 4)));
+            if (Encoding.ASCII.GetString(webp, offset, 4) == "ANMF")
+            {
+                int nested = offset + 8 + 16;
+                int end = offset + 8 + size;
+                while (nested <= end - 8)
+                {
+                    string type = Encoding.ASCII.GetString(webp, nested, 4);
+                    int nestedSize = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(nested + 4, 4)));
+                    if (type is "VP8 " or "VP8L")
+                    {
+                        types.Add(type);
+                    }
+
+                    nested += 8 + nestedSize + (nestedSize & 1);
+                }
+            }
+
+            offset += 8 + size + (size & 1);
+        }
+
+        return types.ToArray();
+    }
+
+    private static byte[] CreateRandomJpeg(uint width, uint height, uint seed, string? comment = null)
+    {
+        using MagickImage image = new(MagickColors.Black, width, height);
+        image.Depth = 8;
+        using (IPixelCollection<ushort> pixels = image.GetPixels())
+        {
+            uint random = seed;
+            for (int y = 0; y < (int)height; y++)
+            {
+                for (int x = 0; x < (int)width; x++)
+                {
+                    random = unchecked(random * 1664525 + 1013904223);
+                    pixels.SetPixel(x, y, [(ushort)((random >> 24) * 257),
+                        (ushort)(((random >> 16) & 255) * 257), (ushort)(((random >> 8) & 255) * 257)]);
+                }
+            }
+        }
+
+        if (comment is not null)
+        {
+            image.SetAttribute("comment", comment);
+        }
+
+        image.Quality = 100;
+        return image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
+    }
+
+    private static byte[] CreateJpeg(MagickColor color, uint width, uint height)
+    {
+        using MagickImage image = new(color, width, height);
+        return image.ToByteArray(MagickFormat.Jpeg);
+    }
+
+    private static byte[] CreateJpegWithComment(MagickColor color, uint width, uint height, string comment)
+    {
+        using MagickImage image = new(color, width, height);
+        image.SetAttribute("comment", comment);
+        return image.ToByteArray(MagickFormat.Jpeg);
+    }
+
+    private static byte[] CreateMpfJpeg(byte[] primary, byte[] secondary)
+    {
+        byte[] payload = new byte[86];
+        "MPF\0"u8.CopyTo(payload);
+        Span<byte> tiff = payload.AsSpan(4);
+        "II"u8.CopyTo(tiff);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[2..], 42);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff[4..], 8);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[8..], 3);
+        int firstEntry = 10;
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[firstEntry..], 0xb000);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[(firstEntry + 2)..], 7);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff[(firstEntry + 4)..], 4);
+        "0100"u8.CopyTo(tiff[(firstEntry + 8)..]);
+        int countEntry = firstEntry + 12;
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[countEntry..], 0xb001);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[(countEntry + 2)..], 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff[(countEntry + 4)..], 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff[(countEntry + 8)..], 2);
+        int tableEntry = countEntry + 12;
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[tableEntry..], 0xb002);
+        BinaryPrimitives.WriteUInt16LittleEndian(tiff[(tableEntry + 2)..], 7);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff[(tableEntry + 4)..], 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(tiff[(tableEntry + 8)..], 50);
+        int entryTable = 54;
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(entryTable), 0x00030000);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(entryTable + 4), (uint)(primary.Length + 90));
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(entryTable + 8), 0);
+        int secondEntry = entryTable + 16;
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(secondEntry), 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(secondEntry + 4), (uint)secondary.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(secondEntry + 8), (uint)(primary.Length + 90 - 10));
+
+        using MemoryStream output = new();
+        output.Write(primary.AsSpan(0, 2));
+        output.Write([0xff, 0xe2]);
+        Span<byte> segmentLength = stackalloc byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(segmentLength, (ushort)(payload.Length + 2));
+        output.Write(segmentLength);
+        output.Write(payload);
+        output.Write(primary.AsSpan(2));
+        output.Write(secondary);
+        return output.ToArray();
+    }
+
+    private static void SetJpegFrameDimensions(byte[] jpeg, int start, uint width, uint height)
+    {
+        int offset = start + 2;
+        while (offset <= jpeg.Length - 10)
+        {
+            if (jpeg[offset] != 0xff)
+            {
+                offset++;
+                continue;
+            }
+
+            byte marker = jpeg[offset + 1];
+            if (marker is 0xc0 or 0xc1 or 0xc2)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(offset + 5, 2), checked((ushort)height));
+                BinaryPrimitives.WriteUInt16BigEndian(jpeg.AsSpan(offset + 7, 2), checked((ushort)width));
+                return;
+            }
+
+            if (marker is 0xd8 or 0xd9)
+            {
+                break;
+            }
+
+            int size = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(offset + 2, 2));
+            offset += size + 2;
+        }
+
+        Assert.Fail("JPEG frame header was not found.");
+    }
+
+    private static (int Width, int Height) ReadJpegFrameDimensions(byte[] jpeg, int start)
+    {
+        int offset = start + 2;
+        while (offset <= jpeg.Length - 10)
+        {
+            if (jpeg[offset] != 0xff)
+            {
+                offset++;
+                continue;
+            }
+
+            byte marker = jpeg[offset + 1];
+            if (marker is 0xc0 or 0xc1 or 0xc2)
+            {
+                int height = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(offset + 5, 2));
+                int width = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(offset + 7, 2));
+                return (width, height);
+            }
+
+            if (marker is 0xd8 or 0xd9)
+            {
+                break;
+            }
+
+            int size = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(offset + 2, 2));
+            offset += size + 2;
+        }
+
+        Assert.Fail("JPEG frame header was not found.");
+        return default;
+    }
+
+    private static void WriteWebPFrame(Stream output, byte[] staticWebP, uint duration, byte flags)
+    {
+        byte[] frameData = ExtractWebPImageChunks(staticWebP);
+        byte[] payload = new byte[16 + frameData.Length];
+        WriteUInt24LittleEndian(payload.AsSpan(6, 3), 127);
+        WriteUInt24LittleEndian(payload.AsSpan(9, 3), 127);
+        WriteUInt24LittleEndian(payload.AsSpan(12, 3), duration);
+        payload[15] = flags;
+        frameData.CopyTo(payload, 16);
+        WriteWebPChunk(output, "ANMF", payload);
+    }
+
+    private static byte[] ExtractWebPImageChunks(byte[] webp)
+    {
+        using MemoryStream output = new();
+        int offset = 12;
+        while (offset <= webp.Length - 8)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(offset + 4, 4)));
+            string type = Encoding.ASCII.GetString(webp, offset, 4);
+            int total = 8 + size + (size & 1);
+            if (type is "ALPH" or "VP8 " or "VP8L")
+            {
+                output.Write(webp.AsSpan(offset, total));
+            }
+
+            offset += total;
+        }
+
+        return output.ToArray();
+    }
+
+    private static void WriteWebPChunk(Stream output, string type, byte[] payload)
+    {
+        output.Write(Encoding.ASCII.GetBytes(type));
+        Span<byte> size = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)payload.Length);
+        output.Write(size);
+        output.Write(payload);
+        if ((payload.Length & 1) != 0)
+        {
+            output.WriteByte(0);
+        }
+    }
+
+    private static void WriteUInt24LittleEndian(Span<byte> destination, uint value)
+    {
+        destination[0] = (byte)value;
+        destination[1] = (byte)(value >> 8);
+        destination[2] = (byte)(value >> 16);
+    }
+
+    private static byte[][] ReadWebPAnimationControlChunks(byte[] webp)
+    {
+        List<byte[]> chunks = [];
+        int offset = 12;
+        while (offset <= webp.Length - 8)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(offset + 4, 4)));
+            string type = Encoding.ASCII.GetString(webp, offset, 4);
+            if (type is "VP8X" or "ANIM")
+            {
+                byte[] control = webp.AsSpan(offset, 8 + size + (size & 1)).ToArray();
+                if (type == "VP8X")
+                {
+                    control[8] &= 0xf3;
+                }
+
+                chunks.Add(control);
+            }
+            else if (type == "ANMF")
+            {
+                chunks.Add(webp.AsSpan(offset + 8, 16).ToArray());
+            }
+
+            offset += 8 + size + (size & 1);
+        }
+
+        return chunks.ToArray();
+    }
+
+    private static bool HasWebPChunk(byte[] webp, string expectedType) =>
+        ReadWebPChunk(webp, expectedType) is not null;
+
+    private static byte[]? ReadWebPChunk(byte[] webp, string expectedType)
+    {
+        int offset = 12;
+        while (offset <= webp.Length - 8)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(offset + 4, 4)));
+            if (Encoding.ASCII.GetString(webp, offset, 4) == expectedType)
+            {
+                return webp.AsSpan(offset + 8, size).ToArray();
+            }
+
+            offset += 8 + size + (size & 1);
+        }
+
+        return null;
+    }
+
+    private static int FindWebPChunk(byte[] webp, string expectedType)
+    {
+        int offset = 12;
+        while (offset <= webp.Length - 8)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(offset + 4, 4)));
+            if (Encoding.ASCII.GetString(webp, offset, 4) == expectedType)
+            {
+                return offset;
+            }
+
+            offset += 8 + size + (size & 1);
+        }
+
+        return -1;
+    }
+
+    private static byte[] CreateUncompressedPng(MagickColor color, uint width, uint height)
+    {
+        using MagickImage image = new(color, width, height);
+        return image.ToByteArray(new PngWriteDefines { CompressionLevel = 0 });
+    }
+
+    private static byte[] ReadPngImageData(byte[] png)
+    {
+        using MemoryStream data = new();
+        int offset = 8;
+        while (offset <= png.Length - 12)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4)));
+            if (Encoding.ASCII.GetString(png, offset + 4, 4) == "IDAT")
+            {
+                data.Write(png.AsSpan(offset + 8, size));
+            }
+
+            if (Encoding.ASCII.GetString(png, offset + 4, 4) == "IEND")
+            {
+                break;
+            }
+
+            offset += size + 12;
+        }
+
+        return data.ToArray();
+    }
+
+    private static void WritePngChunksBeforeData(Stream output, byte[] png)
+    {
+        int offset = 33;
+        while (offset <= png.Length - 12)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4)));
+            string type = Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (type == "IDAT")
+            {
+                break;
+            }
+
+            output.Write(png.AsSpan(offset, size + 12));
+            offset += size + 12;
+        }
+    }
+
+    private static byte[] CreateFrameControl(uint sequence, uint width, uint height, ushort delayNumerator,
+        ushort delayDenominator, byte dispose, byte blend, uint x = 0, uint y = 0)
+    {
+        byte[] frame = new byte[26];
+        BinaryPrimitives.WriteUInt32BigEndian(frame, sequence);
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(4), width);
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(8), height);
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(12), x);
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(16), y);
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(20), delayNumerator);
+        BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(22), delayDenominator);
+        frame[24] = dispose;
+        frame[25] = blend;
+        return frame;
+    }
+
+    private static byte[][] ReadAnimationControlChunks(byte[] png)
+    {
+        List<byte[]> chunks = [];
+        int offset = 8;
+        while (offset <= png.Length - 12)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4)));
+            string type = Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (type is "acTL" or "fcTL")
+            {
+                chunks.Add(png.AsSpan(offset, size + 12).ToArray());
+            }
+
+            if (type == "IEND")
+            {
+                break;
+            }
+
+            offset += size + 12;
+        }
+
+        return chunks.ToArray();
+    }
+
+    private static bool HasSeparateFallback(byte[] png)
+    {
+        int offset = 8;
+        int dataIndex = -1;
+        int frameControlIndex = -1;
+        int chunkIndex = 0;
+        while (offset <= png.Length - 12)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4)));
+            string type = Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (type == "IDAT" && dataIndex < 0)
+            {
+                dataIndex = chunkIndex;
+            }
+            else if (type == "fcTL" && frameControlIndex < 0)
+            {
+                frameControlIndex = chunkIndex;
+            }
+
+            if (type == "IEND")
+            {
+                break;
+            }
+
+            offset += size + 12;
+            chunkIndex++;
+        }
+
+        return dataIndex >= 0 && frameControlIndex > dataIndex;
+    }
+
+    private static bool HasPngChunk(byte[] png, string expectedType)
+    {
+        int offset = 8;
+        while (offset <= png.Length - 12)
+        {
+            int size = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4)));
+            if (Encoding.ASCII.GetString(png, offset + 4, 4) == expectedType)
+            {
+                return true;
+            }
+
+            if (Encoding.ASCII.GetString(png, offset + 4, 4) == "IEND")
+            {
+                break;
+            }
+
+            offset += size + 12;
+        }
+
+        return false;
     }
 
     [TestMethod]

@@ -97,4 +97,5 @@ internal static class MetadataRemoval
 
         return output.ToArray();
     }
+
 }
