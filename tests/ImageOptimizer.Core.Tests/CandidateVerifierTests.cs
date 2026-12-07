@@ -87,6 +87,21 @@ public sealed class CandidateVerifierTests
     }
 
     [TestMethod]
+    public void LossyPngAllowsStrippedSignificantBitsMetadata()
+    {
+        byte[] source = Png16([0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xff, 0xff]);
+        using MemoryStream output = new();
+        output.Write(source.AsSpan(0, 33));
+        WriteChunk(output, "sBIT", [16, 16, 16, 16]);
+        output.Write(source.AsSpan(33));
+        byte[] original = output.ToArray();
+        byte[] stripped = MetadataRemoval.Remove(original, ImageFormat.Png, out _);
+
+        Assert.IsTrue(CandidateVerifier.Verify(original, stripped, ImageFormat.Png, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, OptimizationPreset.HighQuality).Accepted);
+    }
+
+    [TestMethod]
     public void EmbeddedColorProfileMustBePreserved()
     {
         using MagickImage image = new(MagickColors.Red, 8, 8);

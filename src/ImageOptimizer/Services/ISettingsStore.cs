@@ -2,11 +2,16 @@ using ImageOptimizer.Core;
 
 namespace ImageOptimizer.Services;
 
+public sealed record MetadataOptions(bool RemovePngMetadata, bool RemoveJpegMetadata)
+{
+    public static MetadataOptions Default { get; } = new(false, false);
+}
+
 public interface ISettingsStore
 {
-    MetadataPolicy Load();
+    MetadataOptions LoadMetadataOptions();
 
-    void Save(MetadataPolicy policy);
+    void SaveMetadataOptions(MetadataOptions options);
 
     OptimizationPreset LoadPreset();
 

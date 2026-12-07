@@ -6,29 +6,50 @@ namespace ImageOptimizer.Services;
 public sealed class SettingsStore : ISettingsStore
 {
     private const string PolicyKey = "MetadataPolicy";
+    private const string MetadataOptionsKey = "MetadataOptions";
     private const string PresetKey = "OptimizationPreset";
     private const string OutputKey = "OutputOptions";
     private const string WindowPlacementKey = "WindowPlacement";
 
-    public MetadataPolicy Load()
+    public MetadataOptions LoadMetadataOptions()
     {
-        object? value = GetApplicationData().LocalSettings.Values[PolicyKey];
+        var values = GetApplicationData().LocalSettings.Values;
+        object? options = values[MetadataOptionsKey];
+        if (options is not null)
+        {
+            if (options is ApplicationDataCompositeValue composite &&
+                composite.TryGetValue("RemovePngMetadata", out object? png) && png is bool removePng &&
+                composite.TryGetValue("RemoveJpegMetadata", out object? jpeg) && jpeg is bool removeJpeg)
+            {
+                return new MetadataOptions(removePng, removeJpeg);
+            }
+
+            throw new InvalidDataException(Strings.Get("InvalidSettings"));
+        }
+
+        object? value = values[PolicyKey];
         if (value is null)
         {
-            return MetadataPolicy.Preserve;
+            return MetadataOptions.Default;
         }
 
         if (value is string text && Enum.TryParse(text, out MetadataPolicy policy) && Enum.IsDefined(policy))
         {
-            return policy;
+            bool remove = policy == MetadataPolicy.RemoveNonessential;
+            return new MetadataOptions(remove, remove);
         }
 
         throw new InvalidDataException(Strings.Get("InvalidSettings"));
     }
 
-    public void Save(MetadataPolicy policy)
+    public void SaveMetadataOptions(MetadataOptions options)
     {
-        GetApplicationData().LocalSettings.Values[PolicyKey] = policy.ToString();
+        ApplicationDataCompositeValue composite = new()
+        {
+            ["RemovePngMetadata"] = options.RemovePngMetadata,
+            ["RemoveJpegMetadata"] = options.RemoveJpegMetadata
+        };
+        GetApplicationData().LocalSettings.Values[MetadataOptionsKey] = composite;
     }
 
     public OptimizationPreset LoadPreset()

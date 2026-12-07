@@ -65,13 +65,13 @@ public sealed class SubmissionQueueTests
         MemorySettings settings = new();
         MainPageViewModel model = new(optimizer, settings, Text);
         string first = Path.GetFullPath("first.png");
-        string second = Path.GetFullPath("second.webp");
+        string second = Path.GetFullPath("second.jpeg");
         model.Submit([first, first.ToUpperInvariant()]);
-        model.SaveMetadataPolicy(true);
+        model.SaveMetadataOptions(false, true);
         model.SaveOutputOptions(true, "{name}-small");
         model.SavePreset(OptimizationPreset.HighQuality);
         model.Submit([second]);
-        model.SaveMetadataPolicy(false);
+        model.SaveMetadataOptions(false, false);
         model.SavePreset(OptimizationPreset.Lossless);
         model.SaveOutputOptions(false, OutputOptions.DefaultTemplate);
 
@@ -101,6 +101,53 @@ public sealed class SubmissionQueueTests
         optimizer.Complete();
         await model.WhenIdleAsync();
         Assert.AreEqual("20 bytes (20.00%)", model.Submissions[0].Savings);
+    }
+
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public async Task SubmissionsCaptureIndependentFormatSettings(bool png, bool jpeg)
+    {
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
+        model.SaveMetadataOptions(png, jpeg);
+        model.Submit(["image.PNG", "image.jpg", "image.JPEG", "image.webp"]);
+        model.SaveMetadataOptions(!png, !jpeg);
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                png ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                jpeg ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                jpeg ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                MetadataPolicy.Preserve
+            },
+            model.Submissions.Select(item => item.MetadataPolicy).ToArray());
+
+        Task stopped = model.StopAsync();
+        optimizer.Complete();
+        await stopped;
+    }
+
+    [TestMethod]
+    public async Task RetryUsesCurrentSettingForEachFormat()
+    {
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
+        model.SaveMetadataOptions(true, false);
+        model.Submit(["retry.png", "retry.jpg"]);
+        optimizer.Complete();
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+
+        model.SaveMetadataOptions(false, true);
+        model.Retry();
+        Assert.AreEqual(MetadataPolicy.Preserve, model.Submissions[0].MetadataPolicy);
+        Assert.AreEqual(MetadataPolicy.RemoveNonessential, model.Submissions[1].MetadataPolicy);
+        Task stopped = model.StopAsync();
+        optimizer.Complete();
+        await stopped;
     }
 
     [TestMethod]
@@ -152,7 +199,7 @@ public sealed class SubmissionQueueTests
 
         Submission submission = model.Submissions[0];
         Assert.IsTrue(model.CanRetry);
-        model.SaveMetadataPolicy(true);
+        model.SaveMetadataOptions(true, false);
         model.SaveOutputOptions(true, "{name}-retry");
         model.SavePreset(OptimizationPreset.HighQuality);
 
@@ -176,12 +223,14 @@ public sealed class SubmissionQueueTests
     [TestMethod]
     public void SettingsAreLoadedAndFailedSaveDoesNotChangeSubmissionPolicy()
     {
-        MemorySettings settings = new() { Policy = MetadataPolicy.RemoveNonessential };
+        MemorySettings settings = new() { Metadata = new(true, false) };
         MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
-        Assert.IsTrue(model.RemoveMetadata);
+        Assert.IsTrue(model.RemovePngMetadata);
+        Assert.IsFalse(model.RemoveJpegMetadata);
         settings.FailSave = true;
-        Assert.ThrowsExactly<IOException>(() => model.SaveMetadataPolicy(false));
-        Assert.IsTrue(model.RemoveMetadata);
+        Assert.ThrowsExactly<IOException>(() => model.SaveMetadataOptions(false, true));
+        Assert.IsTrue(model.RemovePngMetadata);
+        Assert.IsFalse(model.RemoveJpegMetadata);
     }
 
     [TestMethod]
@@ -451,7 +500,7 @@ public sealed class SubmissionQueueTests
 
     private sealed class MemorySettings : ISettingsStore
     {
-        public MetadataPolicy Policy { get; set; }
+        public MetadataOptions Metadata { get; set; } = MetadataOptions.Default;
         public bool FailSave { get; set; }
         public bool FailLoadOutput { get; set; }
         public OutputOptions Output { get; set; } = OutputOptions.Default;
@@ -465,7 +514,7 @@ public sealed class SubmissionQueueTests
             }
             Preset = preset;
         }
-        public MetadataPolicy Load() => Policy;
+        public MetadataOptions LoadMetadataOptions() => Metadata;
         public WindowPlacement? LoadWindowPlacement() => null;
         public void SaveWindowPlacement(WindowPlacement placement) { }
         public OutputOptions LoadOutputOptions() => FailLoadOutput ? throw new IOException("Cannot load output") : Output;
@@ -477,13 +526,13 @@ public sealed class SubmissionQueueTests
             }
             Output = options;
         }
-        public void Save(MetadataPolicy policy)
+        public void SaveMetadataOptions(MetadataOptions options)
         {
             if (FailSave)
             {
                 throw new IOException("Cannot save settings");
             }
-            Policy = policy;
+            Metadata = options;
         }
     }
 

@@ -9,7 +9,7 @@ The submitted image file, which remains untouched unless a **Verified candidate*
 _Avoid_: Backup, source copy
 
 **Lossless optimization**:
-A reduction in encoded file size that preserves decoded pixels, transparency, display characteristics and animation playback exactly.
+A reduction in encoded file size that preserves decoded pixels and transparency after applying the metadata policy. When metadata is preserved, display characteristics and animation playback are preserved too.
 _Avoid_: Visually lossless, quality reduction
 
 **Lossy optimization**:
@@ -28,8 +28,7 @@ A **Candidate** whose safety checks satisfy the submission's **Optimization pres
 _Avoid_: Probably lossless
 
 **Metadata policy**:
-The choice to preserve metadata or remove only metadata proven unnecessary to the image's appearance and playback.
-_Avoid_: Strip everything
+The choice to preserve metadata or strip supported PNG and JPEG metadata, potentially changing display characteristics or orientation.
 
 **Submission**:
 A file accepted for processing with the **Metadata policy** and **Optimization preset** in effect at that moment.

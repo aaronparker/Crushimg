@@ -21,7 +21,7 @@ Windows 11 x64 development execution, a native ARM64 packaged development launch
 
 ## Behavior
 
-The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. Optionally save a verified, smaller image as a new file beside the original instead of replacing it. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, which is retained automatically. Existing output names are never overwritten; a number is added instead. The saved settings are captured when each file is submitted, so changing them does not affect queued or active work. Results are not persisted.
+The Images, Settings and About views share one window. Settings preserve metadata by default; independent PNG and JPEG stripping options can change colors or orientation. The previous shared setting applies to both formats when upgrading. WebP metadata is always preserved. Optionally save a verified, smaller image as a new file beside the original instead of replacing it. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, which is retained automatically. Existing output names are never overwritten; a number is added instead. The saved settings are captured when each file is submitted, so changing them does not affect queued or active work. Results are not persisted.
 
 ![Image Trim main window](img/imagetrim-settings.png)
 
@@ -33,7 +33,7 @@ After processing finishes, **Delete originals** offers to move originals of succ
 
 The dismissible message banner appears on Images and Settings. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
 
-Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 40 million pixels are left unchanged with an explanation. Large images can require substantial memory during optimization and verification.
+PNG stripping removes ancillary metadata including color profiles, DPI, text, EXIF and XMP, while retaining transparency. JPEG stripping removes comments and application metadata including EXIF, GPS, XMP and ICC profiles, retaining JFIF and Adobe markers needed for decoding. Stripping can change colors, orientation and other display properties. Previously enabled metadata removal settings now use this broader policy. Files with no eligible records when stripping is enabled, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 40 million pixels are left unchanged with an explanation. Large images can require substantial memory during optimization and verification.
 
 Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
 

@@ -255,13 +255,14 @@ public sealed partial class MainPage : Page
 
         try
         {
-            ViewModel.SaveMetadataPolicy(MetadataToggle.IsOn);
+            ViewModel.SaveMetadataOptions(PngMetadataToggle.IsOn, JpegMetadataToggle.IsOn);
         }
         catch (Exception exception)
         {
             ViewModel.ReportError(exception);
             updatingToggle = true;
-            MetadataToggle.IsOn = ViewModel.RemoveMetadata;
+            PngMetadataToggle.IsOn = ViewModel.RemovePngMetadata;
+            JpegMetadataToggle.IsOn = ViewModel.RemoveJpegMetadata;
             updatingToggle = false;
         }
     }

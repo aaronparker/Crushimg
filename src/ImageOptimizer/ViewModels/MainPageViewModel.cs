@@ -31,7 +31,9 @@ public sealed partial class MainPageViewModel : ObservableObject
         Activity = text("Idle");
         try
         {
-            RemoveMetadata = settings.Load() == MetadataPolicy.RemoveNonessential;
+            MetadataOptions metadata = settings.LoadMetadataOptions();
+            RemovePngMetadata = metadata.RemovePngMetadata;
+            RemoveJpegMetadata = metadata.RemoveJpegMetadata;
         }
         catch (Exception exception)
         {
@@ -73,7 +75,10 @@ public sealed partial class MainPageViewModel : ObservableObject
         Submissions.Any(item => item.IsCompleted && !item.OriginalRecycled);
 
     [ObservableProperty]
-    public partial bool RemoveMetadata { get; set; }
+    public partial bool RemovePngMetadata { get; set; }
+
+    [ObservableProperty]
+    public partial bool RemoveJpegMetadata { get; set; }
 
     [ObservableProperty]
     public partial bool SaveAsNewFile { get; set; }
@@ -96,11 +101,20 @@ public sealed partial class MainPageViewModel : ObservableObject
     [ObservableProperty]
     public partial string Activity { get; set; } = "";
 
-    public void SaveMetadataPolicy(bool remove)
+    public void SaveMetadataOptions(bool removePng, bool removeJpeg)
     {
-        MetadataPolicy policy = remove ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve;
-        settings.Save(policy);
-        RemoveMetadata = remove;
+        settings.SaveMetadataOptions(new MetadataOptions(removePng, removeJpeg));
+        RemovePngMetadata = removePng;
+        RemoveJpegMetadata = removeJpeg;
+    }
+
+    private MetadataPolicy MetadataPolicyForPath(string path)
+    {
+        string extension = System.IO.Path.GetExtension(path);
+        bool remove = extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? RemovePngMetadata :
+            extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+                ? RemoveJpegMetadata : false;
+        return remove ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve;
     }
 
     public bool RequiresLossyConfirmation(OptimizationPreset preset, bool saveAsNewFile) =>
@@ -160,8 +174,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                     continue;
                 }
 
-                Submission submission = new(path,
-                    RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve, text,
+                Submission submission = new(path, MetadataPolicyForPath(path), text,
                     new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals), Preset);
                 Submissions.Add(submission);
                 pending.Enqueue(submission);
@@ -190,7 +203,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         foreach (Submission submission in Submissions.Where(item => item.IsCompleted && !item.OriginalRecycled))
         {
             submission.PrepareForRetry(
-                RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
+                MetadataPolicyForPath(submission.Path),
                 new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals),
                 Preset,
                 text);

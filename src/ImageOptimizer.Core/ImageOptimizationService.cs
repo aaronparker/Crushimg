@@ -155,6 +155,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             byte[] encodingInput = data;
             if (metadataPolicy == MetadataPolicy.RemoveNonessential)
             {
+                if (webp)
+                {
+                    return Result(OptimizationStatus.Unverifiable, length, "WebPRemovalUnsupported");
+                }
+
                 encodingInput = MetadataRemoval.Remove(data, imageFormat, out int removed);
                 if (removed == 0)
                 {
@@ -184,23 +189,30 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                     {
                         if (!PngCandidate.SupportsLossyEncoding(encodingInput))
                         {
-                            return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
-                        }
+                            if (metadataPolicy != MetadataPolicy.RemoveNonessential)
+                            {
+                                return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+                            }
 
-                        image.Quantize(new QuantizeSettings { Colors = preset == OptimizationPreset.HighQuality ? 256u : 128u });
-                        byte[]? sameStructure = EncodePngWithOriginalColorType(image, encodingInput);
-                        byte[]? restored = sameStructure is null ? null : PngCandidate.RestoreOriginalChunks(encodingInput, sameStructure);
-                        if (restored is null)
-                        {
-                            byte[] encoded = image.ToByteArray(new PngWriteDefines { ColorType = ColorType.Palette });
-                            restored = PngCandidate.RestoreMetadataForPalette(encodingInput, encoded);
+                            candidate = encodingInput;
                         }
-                        if (restored is null)
+                        else
                         {
-                            return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
-                        }
+                            image.Quantize(new QuantizeSettings { Colors = preset == OptimizationPreset.HighQuality ? 256u : 128u });
+                            byte[]? sameStructure = EncodePngWithOriginalColorType(image, encodingInput);
+                            byte[]? restored = sameStructure is null ? null : PngCandidate.RestoreOriginalChunks(encodingInput, sameStructure);
+                            if (restored is null)
+                            {
+                                byte[] encoded = image.ToByteArray(new PngWriteDefines { ColorType = ColorType.Palette });
+                                restored = PngCandidate.RestoreMetadataForPalette(encodingInput, encoded);
+                            }
+                            if (restored is null && metadataPolicy != MetadataPolicy.RemoveNonessential)
+                            {
+                                return Result(OptimizationStatus.Unverifiable, length, "VerifyStructure");
+                            }
 
-                        candidate = restored;
+                            candidate = restored ?? encodingInput;
+                        }
                     }
                     else
                     {
@@ -209,9 +221,17 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                         output.Position = 0;
                         if (!new ImageMagick.ImageOptimizers.JpegOptimizer().Compress(output, quality))
                         {
-                            return Result(OptimizationStatus.NotSmaller, length, "NotSmallerLossy");
+                            if (metadataPolicy != MetadataPolicy.RemoveNonessential)
+                            {
+                                return Result(OptimizationStatus.NotSmaller, length, "NotSmallerLossy");
+                            }
+
+                            candidate = encodingInput;
                         }
-                        candidate = output.ToArray();
+                        else
+                        {
+                            candidate = output.ToArray();
+                        }
                     }
                 }
                 else if (webp)
@@ -251,15 +271,16 @@ public sealed class ImageOptimizationService : IImageOptimizationService
 
                         candidate = restored;
                     }
-
-                    if (metadataPolicy == MetadataPolicy.RemoveNonessential && candidate.Length >= encodingInput.Length)
-                    {
-                        candidate = encodingInput;
-                    }
                 }
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+
+            if (metadataPolicy == MetadataPolicy.RemoveNonessential && candidate.Length >= encodingInput.Length)
+            {
+                candidate = encodingInput;
+                preset = OptimizationPreset.Lossless;
+            }
 
             if (candidate.Length >= length)
             {
@@ -267,10 +288,11 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             }
 
             CandidateVerificationResult verification = CandidateVerifier.Verify(data, candidate, imageFormat, metadataPolicy, cancellationToken, preset);
-            if (!verification.Accepted && preset == OptimizationPreset.Lossless && metadataPolicy == MetadataPolicy.RemoveNonessential &&
+            if (!verification.Accepted && metadataPolicy == MetadataPolicy.RemoveNonessential &&
                 !candidate.AsSpan().SequenceEqual(encodingInput))
             {
                 candidate = encodingInput;
+                preset = OptimizationPreset.Lossless;
                 verification = CandidateVerifier.Verify(data, candidate, imageFormat, metadataPolicy, cancellationToken);
             }
 

@@ -44,11 +44,12 @@ Animated PNG (APNG) and animated WebP must be skipped unless exact frame content
 ## Metadata
 
 - Default: preserve all metadata, including ICC profile, EXIF, XMP and orientation.
-- Removal currently permits JPEG COM segments, PNG tIME and plain tEXt with the exact keyword `Comment`. ICC, EXIF, XMP, orientation and other records remain intact.
+- PNG and JPEG removal are configured independently; the previous shared setting migrates to both. The app always preserves WebP metadata.
+- Removal strips PNG ancillary chunks other than transparency, and JPEG comments and application segments except JFIF and Adobe decoding markers. This includes ICC profiles, EXIF (including GPS and orientation), XMP, text and PNG DPI. Stripping may change colors, orientation and other display properties.
 - WebP removal and inputs without eligible records are left unchanged with an Unverifiable explanation; removal never silently behaves as preservation.
-- If preservation cannot be confirmed in the candidate and removal is not within the safe set, skip.
+- Verification requires all supported removable records to be absent and retained records to match. For stripped images, decoded samples are compared against the stripped original, not its original display metadata. Lossy encoding may fall back to a smaller, metadata-only candidate.
 
-Lossless PNG candidates use Magick.NET's lossless optimizer, then restore the original non-IDAT chunks only when IHDR, palette and transparency records are unchanged. If that optimizer changes the PNG color type or bit depth, a second encode is attempted with the source color type and bit depth; it is still accepted only after chunk restoration and full candidate verification. Lossy PNG quantizes the image and first attempts the original structure; a palette candidate is allowed only when its required metadata can be safely restored. PNG files with hIST, sBIT or sPLT are skipped for lossy encoding, as are palette-changing candidates with bKGD. Verification checks CRCs and decoded samples as appropriate for the selected mode. Unknown PNG chunks must be ancillary and explicitly safe to copy; otherwise they are unverifiable. JPEG MPF/multi-picture structures and unknown WebP chunk types are skipped. Inputs are limited to 32 MiB and 40 million pixels; expanded compressed PNG metadata is capped at 4 MiB before native decoding. Larger images can require substantial memory because verification decodes both the original and the candidate.
+Lossless PNG candidates use Magick.NET's lossless optimizer, then restore the retained non-IDAT chunks only when IHDR, palette and transparency records are unchanged. If that optimizer changes the PNG color type or bit depth, a second encode is attempted with the source color type and bit depth; it is still accepted only after chunk restoration and full candidate verification. Lossy PNG quantizes the image and first attempts the original structure; a palette candidate is allowed only when its required metadata can be safely restored. When preserving metadata, PNG files with hIST, sBIT or sPLT are skipped for lossy encoding, as are palette-changing candidates with bKGD. Verification checks CRCs and decoded samples as appropriate for the selected mode. Unknown PNG chunks must be ancillary and explicitly safe to copy; otherwise they are unverifiable. JPEG MPF/multi-picture structures and unknown WebP chunk types are skipped. Inputs are limited to 32 MiB and 40 million pixels; expanded compressed PNG metadata is capped at 4 MiB before native decoding. Larger images can require substantial memory because verification decodes both the original and the candidate.
 
 The [PNG chunk naming rules](https://www.libpng.org/pub/png/spec/1.2/PNG-Structure.html#Chunk-naming-conventions) require editors not to copy unknown unsafe chunks after changing critical chunks, including IDAT. Retaining those records byte-for-byte would not establish their validity.
 
@@ -56,8 +57,8 @@ The [PNG chunk naming rules](https://www.libpng.org/pub/png/spec/1.2/PNG-Structu
 
 A candidate replaces the original only when all of these hold:
 
-1. It decodes without error and has the same dimensions, color space, orientation and transparency semantics. Lossless output also preserves channel layout and bit depth.
-2. Lossless pixel samples match exactly, including hidden RGB. Lossy output preserves alpha samples but may alter RGB and is not certified against a visual quality threshold.
+1. It decodes without error and has the same dimensions, color space, orientation and transparency semantics as the original after applying the metadata policy. Lossless output also preserves channel layout and bit depth.
+2. Lossless pixel samples match that same reference exactly, including hidden RGB. Lossy output preserves alpha samples but may alter RGB and is not certified against a visual quality threshold.
 3. Metadata policy above is satisfied.
 4. The file is not animated, or animation equality is shown.
 5. The candidate is strictly smaller.

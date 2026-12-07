@@ -6,31 +6,43 @@ namespace ImageOptimizer.Services;
 
 public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
 {
-    public MetadataPolicy Load()
+    public MetadataOptions LoadMetadataOptions()
     {
-        string? value = Read().MetadataPolicy;
+        FileSettings settings = Read();
+        if (settings.MetadataOptions is not null)
+        {
+            if (settings.MetadataOptions.RemovePngMetadata is bool png &&
+                settings.MetadataOptions.RemoveJpegMetadata is bool jpeg)
+            {
+                return new MetadataOptions(png, jpeg);
+            }
+
+            throw new InvalidDataException(text("InvalidSettings"));
+        }
+
+        string? value = settings.MetadataPolicy;
         if (value is null)
         {
-            return MetadataPolicy.Preserve;
+            return MetadataOptions.Default;
         }
 
         if (Enum.TryParse(value, out MetadataPolicy policy) && Enum.IsDefined(policy))
         {
-            return policy;
+            bool remove = policy == MetadataPolicy.RemoveNonessential;
+            return new MetadataOptions(remove, remove);
         }
 
         throw new InvalidDataException(text("InvalidSettings"));
     }
 
-    public void Save(MetadataPolicy policy)
+    public void SaveMetadataOptions(MetadataOptions options)
     {
-        if (!Enum.IsDefined(policy))
-        {
-            throw new ArgumentOutOfRangeException(nameof(policy));
-        }
-
         FileSettings settings = Read();
-        settings.MetadataPolicy = policy.ToString();
+        settings.MetadataOptions = new FileMetadataOptions
+        {
+            RemovePngMetadata = options.RemovePngMetadata,
+            RemoveJpegMetadata = options.RemoveJpegMetadata
+        };
         Write(settings);
     }
 
@@ -177,9 +189,16 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 internal sealed class FileSettings
 {
     public string? MetadataPolicy { get; set; }
+    public FileMetadataOptions? MetadataOptions { get; set; }
     public string? OptimizationPreset { get; set; }
     public FileOutputOptions? OutputOptions { get; set; }
     public FileWindowPlacement? WindowPlacement { get; set; }
+}
+
+internal sealed class FileMetadataOptions
+{
+    public bool? RemovePngMetadata { get; set; }
+    public bool? RemoveJpegMetadata { get; set; }
 }
 
 internal sealed class FileOutputOptions

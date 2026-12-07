@@ -176,16 +176,27 @@
                                 </controls:SettingsCard>
                             </controls:SettingsExpander.Items>
                         </controls:SettingsExpander>
-                        <controls:SettingsCard x:Uid="MetadataCard">
-                            <controls:SettingsCard.HeaderIcon>
+                        <controls:SettingsExpander x:Uid="MetadataSection"
+                                                   AutomationProperties.AutomationId="MetadataSection">
+                            <controls:SettingsExpander.HeaderIcon>
                                 <FontIcon Glyph="&#xE8EC;"
                                           FontFamily="{ThemeResource SymbolThemeFontFamily}" />
-                            </controls:SettingsCard.HeaderIcon>
-                            <ToggleSwitch x:Name="MetadataToggle" x:Uid="MetadataToggle"
-                                          IsOn="{x:Bind ViewModel.RemoveMetadata, Mode=OneWay}"
-                                          Toggled="OnMetadataToggled"
-                                          AutomationProperties.AutomationId="MetadataToggle" />
-                        </controls:SettingsCard>
+                            </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard x:Uid="PngMetadataCard" Padding="58,16,44,16">
+                                    <ToggleSwitch x:Name="PngMetadataToggle" x:Uid="PngMetadataToggle"
+                                                  IsOn="{x:Bind ViewModel.RemovePngMetadata, Mode=OneWay}"
+                                                  Toggled="OnMetadataToggled"
+                                                  AutomationProperties.AutomationId="PngMetadataToggle" />
+                                </controls:SettingsCard>
+                                <controls:SettingsCard x:Uid="JpegMetadataCard" Padding="58,16,44,16">
+                                    <ToggleSwitch x:Name="JpegMetadataToggle" x:Uid="JpegMetadataToggle"
+                                                  IsOn="{x:Bind ViewModel.RemoveJpegMetadata, Mode=OneWay}"
+                                                  Toggled="OnMetadataToggled"
+                                                  AutomationProperties.AutomationId="JpegMetadataToggle" />
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
                         <controls:SettingsExpander x:Uid="OutputSection"
                                                    AutomationProperties.AutomationId="OutputSection">
                             <controls:SettingsExpander.HeaderIcon>

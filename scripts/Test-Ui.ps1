@@ -147,16 +147,22 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'Settings in the same window and default metadata preservation' {
         Invoke-Ui @('invoke', 'SettingsItem')
         Invoke-Ui @('invoke', 'MetadataSection', '--action', 'expand')
-        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'Off', '-t', '3000')
-        Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-on')
-        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('wait-for', 'PngMetadataToggle', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('invoke', 'PngMetadataToggle', '--action', 'toggle-on')
+        Invoke-Ui @('wait-for', 'PngMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'Off', '-t', '3000')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
         if ($tree.Contains('Appearance follows Windows light')) { throw 'Appearance information is still on Settings.' }
         if ($tree.Contains('This setting is saved for')) { throw 'Settings timing information is still on Settings.' }
         Invoke-Ui @('invoke', 'FilesNavigation')
         Invoke-Ui @('invoke', 'SettingsItem')
-        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
-        Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-off')
+        Invoke-Ui @('wait-for', 'PngMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'JpegMetadataToggle', '--action', 'toggle-on')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'PngMetadataToggle', '--action', 'toggle-off')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'JpegMetadataToggle', '--action', 'toggle-off')
         Save-Screenshot '02-settings.png'
     }
     Test-Ui 'Lossy replacement requires confirmation in either order' {
