@@ -9,7 +9,7 @@ The submitted image file, which remains untouched unless a **Verified candidate*
 _Avoid_: Backup, source copy
 
 **Lossless optimization**:
-A reduction in encoded file size that preserves decoded pixels and transparency after applying the metadata policy. When metadata is preserved, display characteristics and animation playback are preserved too.
+A reduction in encoded file size that preserves decoded pixels and transparency after applying the metadata policy. **Animation** playback and **Multi-image file** relationships are always preserved; display characteristics are preserved when metadata is preserved.
 _Avoid_: Visually lossless, quality reduction
 
 **Lossy optimization**:
@@ -37,3 +37,27 @@ _Avoid_: Folder, batch setting
 **Session result**:
 A submission's status, original size, resulting size and savings, retained only until cleared or the window closes.
 _Avoid_: History, saved report
+
+**Preferred priority**:
+The user's saved choice of Normal or Low for ImageTrim, retained even when an **Enforced priority** overrides it.
+_Avoid_: Effective priority, administrator setting
+
+**Enforced priority**:
+The Normal or Low priority required by a valid administrator policy, taking precedence over the **Preferred priority**.
+_Avoid_: User preference, effective priority
+
+**Effective priority**:
+The actual scheduling priority of the running ImageTrim process, which can differ from the **Preferred priority** or **Enforced priority** when applying a change fails.
+_Avoid_: Requested priority, selected priority
+
+**Animation**:
+An ordered sequence of image frames with playback timing, looping, and compositing behaviour, including any separate still-image fallback.
+_Avoid_: Multi-image file
+
+**Multi-image file**:
+A single file containing multiple related images, which need not form an **Animation**.
+_Avoid_: Animation, first-frame image
+
+**Auxiliary image**:
+An image accompanying a primary image in a **Multi-image file**, potentially supplying information needed to interpret or display the primary image.
+_Avoid_: Thumbnail, animation frame
