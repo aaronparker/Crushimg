@@ -116,7 +116,7 @@
   <data name="AutoRecycleCard.Description" xml:space="preserve"><value>After saving a verified new file, move its original to the Recycle Bin, including for lossy optimization. If Windows warns that a file cannot be recycled, cancel to keep it.</value></data>
   <data name="AutoRecycleToggle.AutomationProperties.Name" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
   <data name="AboutSection.Header" xml:space="preserve"><value>Image Trim</value></data>
-  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.0-alpha</value></data>
+  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.1-alpha</value></data>
   <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Image Trim</value></data>
   <data name="PresetOptions.AutomationProperties.Name" xml:space="preserve"><value>Optimization level</value></data>
   <data name="PresetLossless.Content" xml:space="preserve"><value>Lossless (recommended)</value></data>
@@ -141,6 +141,13 @@
   <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG/APNG, JPEG/MPO and WebP image files, including supported animations and multi-image containers.</value></data>
   <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Use Watch to monitor folders for new images.</value></data>
+  <data name="AboutThirdPartyHeading.Text" xml:space="preserve"><value>Third-party software and icons</value></data>
+  <data name="AboutMagickNet.Text" xml:space="preserve"><value>Magick.NET is used to read and optimize images. Magick.NET is copyright Dirk Lemstra and contributors and is distributed under the Apache License 2.0.</value></data>
+  <data name="MagickNetLink.Content" xml:space="preserve"><value>Magick.NET</value></data>
+  <data name="MagickNetLink.AutomationProperties.Name" xml:space="preserve"><value>Visit Magick.NET</value></data>
+  <data name="AboutIcons8.Text" xml:space="preserve"><value>Some icons used in this application are from Icons8. These icons remain subject to the applicable Icons8 terms and licenses.</value></data>
+  <data name="Icons8Link.Content" xml:space="preserve"><value>Icons8</value></data>
+  <data name="Icons8Link.AutomationProperties.Name" xml:space="preserve"><value>Visit Icons8</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="InvalidTheme" xml:space="preserve"><value>The saved app theme is invalid. The Windows system setting is active.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>

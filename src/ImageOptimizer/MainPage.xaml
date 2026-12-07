@@ -417,6 +417,21 @@
                                             <TextBlock x:Uid="AboutSafety" TextWrapping="Wrap"
                                                        IsTextSelectionEnabled="True"
                                                        Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <StackPanel Spacing="4">
+                                                <TextBlock x:Uid="AboutThirdPartyHeading"
+                                                           Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                                           AutomationProperties.HeadingLevel="Level3" />
+                                                <TextBlock x:Uid="AboutMagickNet" TextWrapping="Wrap"
+                                                           IsTextSelectionEnabled="True"
+                                                           Style="{ThemeResource BodyTextBlockStyle}" />
+                                                <HyperlinkButton x:Uid="MagickNetLink"
+                                                                 NavigateUri="https://magick.net/" />
+                                                <TextBlock x:Uid="AboutIcons8" TextWrapping="Wrap"
+                                                           IsTextSelectionEnabled="True"
+                                                           Style="{ThemeResource BodyTextBlockStyle}" />
+                                                <HyperlinkButton x:Uid="Icons8Link"
+                                                                 NavigateUri="https://icons8.com/" />
+                                            </StackPanel>
                                         </StackPanel>
                                     </controls:SettingsCard>
                                 </controls:SettingsExpander.Items>
