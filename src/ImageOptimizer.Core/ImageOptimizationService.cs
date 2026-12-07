@@ -16,9 +16,15 @@ public sealed class ImageOptimizationService : IImageOptimizationService
 {
     private static readonly ResourceManager Messages = new("ImageOptimizer.Core.Messages", typeof(ImageOptimizationService).Assembly);
     private readonly Action? snapshotCaptured;
+    private readonly IImagePublicationObserver? publicationObserver;
 
     public ImageOptimizationService()
     {
+    }
+
+    public ImageOptimizationService(IImagePublicationObserver publicationObserver)
+    {
+        this.publicationObserver = publicationObserver;
     }
 
     internal ImageOptimizationService(Action snapshotCaptured)
@@ -435,7 +441,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
     [DllImport("cldapi.dll")]
     private static extern uint CfGetPlaceholderStateFromAttributeTag(uint attributes, uint reparseTag);
 
-    private static OptimizationResult PublishNewFile(string path, byte[] original, byte[] candidate,
+    private OptimizationResult PublishNewFile(string path, byte[] original, byte[] candidate,
         TransactionalFileCommit.FileIdentity originalIdentity,
         MetadataPolicy policy, string template, CancellationToken cancellationToken, OptimizationPreset preset)
     {
@@ -451,13 +457,23 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             cancellationToken.ThrowIfCancellationRequested();
             string suffix = number == 1 ? "" : $" ({number})";
             string destination = Path.Combine(directory, name + suffix + extension);
-            if (temporary.TryPublish(destination))
+            bool published = false;
+            publicationObserver?.PublicationStarting(destination);
+            try
             {
-                string message = preset != OptimizationPreset.Lossless
-                    ? policy == MetadataPolicy.RemoveNonessential ? "SavedNewLossyRemoval" : "SavedNewLossy"
-                    : policy == MetadataPolicy.RemoveNonessential ? "SavedNewRemoval" : "SavedNew";
-                return new OptimizationResult(OptimizationStatus.Optimized, original.Length, candidate.Length,
-                    string.Format(Messages.GetString(message)!, Path.GetFileName(destination)), destination, evidence);
+                published = temporary.TryPublish(destination);
+                if (published)
+                {
+                    string message = preset != OptimizationPreset.Lossless
+                        ? policy == MetadataPolicy.RemoveNonessential ? "SavedNewLossyRemoval" : "SavedNewLossy"
+                        : policy == MetadataPolicy.RemoveNonessential ? "SavedNewRemoval" : "SavedNew";
+                    return new OptimizationResult(OptimizationStatus.Optimized, original.Length, candidate.Length,
+                        string.Format(Messages.GetString(message)!, Path.GetFileName(destination)), destination, evidence);
+                }
+            }
+            finally
+            {
+                publicationObserver?.PublicationFinished(destination, published);
             }
         }
 
@@ -493,7 +509,7 @@ public sealed class ImageOptimizationService : IImageOptimizationService
         });
     }
 
-    private static OptimizationResult Publish(string path, byte[] original, byte[] candidate,
+    private OptimizationResult Publish(string path, byte[] original, byte[] candidate,
         TransactionalFileCommit.FileIdentity identity, MetadataPolicy metadataPolicy, CancellationToken cancellationToken, OptimizationPreset preset)
     {
         long length = original.Length;
@@ -504,7 +520,17 @@ public sealed class ImageOptimizationService : IImageOptimizationService
             string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
             temporary = PrivateCandidateFile.Create(directory, candidate);
             cancellationToken.ThrowIfCancellationRequested();
-            TransactionalFileCommit.Commit(path, SHA256.HashData(original), temporary.Path, cancellationToken, identity);
+            bool published = false;
+            publicationObserver?.PublicationStarting(path);
+            try
+            {
+                TransactionalFileCommit.Commit(path, SHA256.HashData(original), temporary.Path, cancellationToken, identity);
+                published = true;
+            }
+            finally
+            {
+                publicationObserver?.PublicationFinished(path, published);
+            }
             string message = preset != OptimizationPreset.Lossless
                 ? metadataPolicy == MetadataPolicy.RemoveNonessential ? "OptimizedLossyRemoval" : "OptimizedLossy"
                 : metadataPolicy == MetadataPolicy.RemoveNonessential ? "OptimizedRemoval" : "Optimized";

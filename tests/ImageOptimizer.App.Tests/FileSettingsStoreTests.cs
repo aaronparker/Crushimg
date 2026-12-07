@@ -62,6 +62,41 @@ public sealed class FileSettingsStoreTests
     }
 
     [TestMethod]
+    public void WatchedFoldersRoundTripWithoutChangingOtherSettings()
+    {
+        FileSettingsStore store = new(path, key => key);
+        Assert.HasCount(0, store.LoadWatchedFolders());
+        store.SaveOutputOptions(new(true, "{name}-small", true));
+        WatchedFolderSettings[] folders =
+        [
+            new(Path.Combine(directory, "first"), true),
+            new(Path.Combine(directory, "second"), false)
+        ];
+        store.SaveWatchedFolders(folders);
+        FileSettingsStore reopened = new(path, key => key);
+        CollectionAssert.AreEqual(folders, reopened.LoadWatchedFolders().ToArray());
+        Assert.AreEqual(new OutputOptions(true, "{name}-small", true), reopened.LoadOutputOptions());
+        reopened.SaveAppTheme(AppTheme.Dark);
+        CollectionAssert.AreEqual(folders, store.LoadWatchedFolders().ToArray());
+        reopened.SaveWatchedFolders([]);
+        Assert.HasCount(0, store.LoadWatchedFolders());
+    }
+
+    [TestMethod]
+    [DataRow("{\"WatchedFolders\":[{\"Path\":\"relative\",\"IsEnabled\":true}]}")]
+    [DataRow("{\"WatchedFolders\":[{\"Path\":\"C:\\\\photos\"}]}")]
+    [DataRow("{\"WatchedFolders\":[null]}")]
+    [DataRow("{\"WatchedFolders\":[{\"Path\":\"C:\\\\photos\",\"IsEnabled\":true},{\"Path\":\"c:\\\\photos\\\\\",\"IsEnabled\":false}]}")]
+    public void InvalidWatchedFoldersAreReported(string json)
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(path, json);
+        FileSettingsStore store = new(path, key => key);
+        Assert.ThrowsExactly<InvalidDataException>(() => store.LoadWatchedFolders());
+        Assert.AreEqual(json, File.ReadAllText(path));
+    }
+
+    [TestMethod]
     [DataRow("RemoveNonessential", true)]
     [DataRow("Preserve", false)]
     public void PreviousMetadataPolicyMigratesToBothFormats(string policy, bool remove)

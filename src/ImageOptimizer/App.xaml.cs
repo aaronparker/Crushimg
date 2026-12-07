@@ -41,6 +41,8 @@ public partial class App : Application
 
             instance.Activated += OnActivated;
             ServiceProvider services = new ServiceCollection()
+                .AddSingleton<FolderWatchService>()
+                .AddSingleton<IImagePublicationObserver>(provider => provider.GetRequiredService<FolderWatchService>())
                 .AddSingleton<IImageOptimizationService, ImageOptimizationService>()
                 .AddSingleton<IProcessPriorityService, ProcessPriorityService>()
 #if UNPACKAGED
@@ -53,7 +55,8 @@ public partial class App : Application
                 .AddSingleton(provider => new MainPageViewModel(
                     provider.GetRequiredService<IImageOptimizationService>(),
                     provider.GetRequiredService<ISettingsStore>(), Strings.Get,
-                    priorityService: provider.GetRequiredService<IProcessPriorityService>()))
+                    priorityService: provider.GetRequiredService<IProcessPriorityService>(),
+                    folderWatchService: provider.GetRequiredService<FolderWatchService>()))
                 .AddSingleton<MainPage>()
                 .AddSingleton<MainWindow>()
                 .BuildServiceProvider();

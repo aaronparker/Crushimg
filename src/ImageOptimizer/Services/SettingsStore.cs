@@ -1,4 +1,5 @@
 using ImageOptimizer.Core;
+using System.Text.Json;
 using Windows.Storage;
 
 namespace ImageOptimizer.Services;
@@ -12,6 +13,45 @@ public sealed class SettingsStore : ISettingsStore
     private const string OutputKey = "OutputOptions";
     private const string WindowPlacementKey = "WindowPlacement";
     private const string ProcessPriorityKey = "ProcessPriority";
+    private const string WatchedFoldersKey = "WatchedFolders";
+
+    public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[WatchedFoldersKey];
+        if (value is null)
+        {
+            return [];
+        }
+        if (value is not string json)
+        {
+            throw new InvalidDataException(Strings.Get("InvalidWatchedFolders"));
+        }
+        try
+        {
+            FileSettings settings = JsonSerializer.Deserialize(json, FileSettingsJsonContext.Default.FileSettings)
+                ?? throw new InvalidDataException(Strings.Get("InvalidWatchedFolders"));
+            return FileSettingsStore.ValidateWatchedFolders(settings.WatchedFolders, Strings.Get);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(Strings.Get("InvalidWatchedFolders"), exception);
+        }
+    }
+
+    public void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> folders)
+    {
+        FileSettings settings = new()
+        {
+            WatchedFolders = folders.Select(folder => new FileWatchedFolder
+            {
+                Path = folder.Path, IsEnabled = folder.IsEnabled
+            }).ToList()
+        };
+        FileSettingsStore.ValidateWatchedFolders(settings.WatchedFolders, Strings.Get);
+        string json = JsonSerializer.Serialize(settings, FileSettingsJsonContext.Default.FileSettings);
+        // Store each complete configuration in one value; never partially update folder toggles.
+        GetApplicationData().LocalSettings.Values[WatchedFoldersKey] = json;
+    }
 
     public AppTheme LoadAppTheme()
     {

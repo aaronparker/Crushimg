@@ -6,6 +6,60 @@ namespace ImageOptimizer.Services;
 
 public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
 {
+    public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders()
+    {
+        return ValidateWatchedFolders(Read().WatchedFolders, text);
+    }
+
+    public void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> folders)
+    {
+        List<FileWatchedFolder> values = folders.Select(folder => new FileWatchedFolder
+        {
+            Path = folder.Path, IsEnabled = folder.IsEnabled
+        }).ToList();
+        ValidateWatchedFolders(values, text);
+        FileSettings settings = Read();
+        settings.WatchedFolders = values;
+        Write(settings);
+    }
+
+    internal static IReadOnlyList<WatchedFolderSettings> ValidateWatchedFolders(
+        List<FileWatchedFolder>? values, Func<string, string> text)
+    {
+        if (values is null)
+        {
+            return [];
+        }
+
+        List<WatchedFolderSettings> result = [];
+        HashSet<string> paths = new(StringComparer.OrdinalIgnoreCase);
+        foreach (FileWatchedFolder value in values)
+        {
+            if (value is null || string.IsNullOrWhiteSpace(value.Path) ||
+                !Path.IsPathFullyQualified(value.Path) || value.IsEnabled is not bool enabled)
+            {
+                throw new InvalidDataException(text("InvalidWatchedFolders"));
+            }
+
+            string folderPath;
+            try
+            {
+                folderPath = FolderWatchService.NormalizePath(value.Path);
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                throw new InvalidDataException(text("InvalidWatchedFolders"), exception);
+            }
+
+            if (!paths.Add(folderPath))
+            {
+                throw new InvalidDataException(text("InvalidWatchedFolders"));
+            }
+            result.Add(new(folderPath, enabled));
+        }
+        return result;
+    }
+
     public AppTheme LoadAppTheme()
     {
         string? value = Read().AppTheme;
@@ -244,6 +298,7 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
 internal sealed class FileSettings
 {
+    public List<FileWatchedFolder>? WatchedFolders { get; set; }
     public string? AppTheme { get; set; }
     public string? ProcessPriority { get; set; }
     public string? MetadataPolicy { get; set; }
@@ -251,6 +306,12 @@ internal sealed class FileSettings
     public string? OptimizationPreset { get; set; }
     public FileOutputOptions? OutputOptions { get; set; }
     public FileWindowPlacement? WindowPlacement { get; set; }
+}
+
+internal sealed class FileWatchedFolder
+{
+    public string? Path { get; set; }
+    public bool? IsEnabled { get; set; }
 }
 
 internal sealed class FileMetadataOptions

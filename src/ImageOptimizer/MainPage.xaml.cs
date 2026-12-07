@@ -18,6 +18,7 @@ public sealed partial class MainPage : Page
     private bool updatingToggle;
     private bool pickerOpen;
     private bool confirmationOpen;
+    private bool updatingWatchToggle;
 
     public MainPageViewModel ViewModel { get; }
 
@@ -26,6 +27,7 @@ public sealed partial class MainPage : Page
         ViewModel = viewModel;
         InitializeComponent();
         Navigation.SelectedItem = FilesNavigation;
+        Loaded += OnLoaded;
     }
 
     public static bool HasText(string value) => !string.IsNullOrEmpty(value);
@@ -50,16 +52,99 @@ public sealed partial class MainPage : Page
 
     private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (FilesPanel is null || SettingsPanel is null)
+        if (FilesPanel is null || SettingsPanel is null || WatchPanel is null)
         {
             return;
         }
 
-        FilesPanel.Visibility = args.IsSettingsSelected ? Visibility.Collapsed : Visibility.Visible;
+        bool watching = ReferenceEquals(args.SelectedItem, WatchNavigation);
+        FilesPanel.Visibility = args.IsSettingsSelected || watching ? Visibility.Collapsed : Visibility.Visible;
+        WatchPanel.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
         if (args.IsSettingsSelected)
         {
             ViewModel.RefreshPriority();
+        }
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            await ViewModel.StartWatchingAsync(action => DispatcherQueue.TryEnqueue(() => action()));
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+    }
+
+    private async void OnAddWatchFolder(object sender, RoutedEventArgs args)
+    {
+        if (pickerOpen || !ViewModel.IsAccepting)
+        {
+            return;
+        }
+        pickerOpen = true;
+        try
+        {
+            FolderPicker picker = new(App.MainWindow.AppWindow.Id);
+            PickFolderResult? selected = await picker.PickSingleFolderAsync();
+            if (selected is not null)
+            {
+                WatchedFolder? folder = await ViewModel.AddWatchedFolderAsync(selected.Path);
+                if (folder is not null && ViewModel.IsAccepting)
+                {
+                    WatchFolders.SelectedItem = folder;
+                    WatchFolders.ScrollIntoView(folder);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            pickerOpen = false;
+        }
+    }
+
+    private async void OnWatchFolderToggled(object sender, RoutedEventArgs args)
+    {
+        if (updatingWatchToggle || sender is not ToggleSwitch toggle || toggle.Tag is not WatchedFolder folder ||
+            toggle.IsOn == folder.IsEnabled)
+        {
+            return;
+        }
+        try
+        {
+            await ViewModel.SetWatchedFolderEnabledAsync(folder, toggle.IsOn);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            updatingWatchToggle = true;
+            toggle.IsOn = folder.IsEnabled;
+            updatingWatchToggle = false;
+        }
+    }
+
+    private void OnRemoveWatchFolder(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (sender is Button { Tag: WatchedFolder folder })
+            {
+                ViewModel.RemoveWatchedFolder(folder);
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
         }
     }
 

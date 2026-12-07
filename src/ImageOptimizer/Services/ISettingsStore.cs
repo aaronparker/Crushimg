@@ -20,8 +20,15 @@ public enum ProcessPriority
     Low
 }
 
+public sealed record WatchedFolderSettings(string Path, bool IsEnabled = true);
+
 public interface ISettingsStore
 {
+    IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders() => [];
+
+    void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> folders) =>
+        throw new NotSupportedException("This settings store does not support watched folders.");
+
     AppTheme LoadAppTheme();
 
     void SaveAppTheme(AppTheme theme);

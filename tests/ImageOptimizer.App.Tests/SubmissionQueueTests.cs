@@ -8,6 +8,133 @@ namespace ImageOptimizer.App.Tests;
 public sealed class SubmissionQueueTests
 {
     [TestMethod]
+    public async Task AutomaticSubmissionsShareTheQueueAndCaptureSettingsBeforeProcessing()
+    {
+        using FolderWatchService watches = new();
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text, folderWatchService: watches);
+        string folder = Path.GetFullPath("watched");
+        model.WatchedFolders.Add(new(folder, true, Text));
+        model.Submit(["manual.png"]);
+        model.SaveMetadataOptions(false, true);
+        model.SaveOutputOptions(true, "{name}-watch");
+        model.SavePreset(OptimizationPreset.HighQuality);
+        WatchArrival arrival = new(Path.Combine(folder, "auto.jpg"), folder, CancellationToken.None);
+        model.SubmitWatchArrival(arrival);
+        model.SaveMetadataOptions(false, false);
+        model.SavePreset(OptimizationPreset.Lossless);
+        Assert.HasCount(1, optimizer.Calls);
+        Assert.AreEqual(1, model.WatchedFolders[0].QueuedCount);
+        optimizer.Complete();
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(arrival.Path, optimizer.Calls[1].Path);
+        Assert.AreEqual(MetadataPolicy.RemoveNonessential, optimizer.Calls[1].Policy);
+        Assert.AreEqual(new OutputOptions(true, "{name}-watch"), optimizer.Calls[1].Output);
+        Assert.AreEqual(OptimizationPreset.HighQuality, optimizer.Calls[1].Preset);
+        Assert.AreEqual(1, model.WatchedFolders[0].ProcessingCount);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        Assert.AreEqual(0, model.WatchedFolders[0].ProcessingCount);
+        await model.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task DisablingDropsPendingAutomaticWorkButFinishesTheRunningImage()
+    {
+        using FolderWatchService watches = new();
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text, folderWatchService: watches);
+        string folderPath = Path.GetFullPath("watched");
+        WatchedFolder folder = new(folderPath, true, Text);
+        model.WatchedFolders.Add(folder);
+        WatchArrival active = new(Path.Combine(folderPath, "active.png"), folderPath, CancellationToken.None);
+        WatchArrival pending = new(Path.Combine(folderPath, "pending.png"), folderPath, CancellationToken.None);
+        model.SubmitWatchArrival(active);
+        model.SubmitWatchArrival(pending);
+        model.Submit(["manual-after.png"]);
+        await model.SetWatchedFolderEnabledAsync(folder, false);
+        Assert.IsFalse(optimizer.Calls[0].Token.IsCancellationRequested);
+        Assert.AreEqual("Cancelled", model.Submissions[1].Status);
+        Assert.AreEqual(0, folder.QueuedCount);
+        optimizer.Complete();
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(Path.GetFullPath("manual-after.png"), optimizer.Calls[1].Path);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        Assert.HasCount(2, optimizer.Calls);
+        await model.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task RemovingAFolderCancelsReadinessWithoutDeletingItsFiles()
+    {
+        using FolderWatchService watches = new();
+        MainPageViewModel model = new(new ControlledOptimizer(), new MemorySettings(), Text, folderWatchService: watches);
+        string path = Path.GetFullPath("watched");
+        WatchedFolder folder = new(path, true, Text);
+        model.WatchedFolders.Add(folder);
+        TaskCompletionSource<bool> readiness = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        WatchArrival arrival = new(Path.Combine(path, "waiting.jpg"), path, CancellationToken.None)
+        {
+            Readiness = readiness.Task
+        };
+        model.SubmitWatchArrival(arrival);
+        model.RemoveWatchedFolder(folder);
+        Assert.IsTrue(arrival.Token.IsCancellationRequested);
+        Assert.HasCount(0, model.WatchedFolders);
+        Assert.AreEqual("Cancelled", model.Submissions[0].Status);
+        readiness.SetResult(false);
+        await model.WhenIdleAsync();
+        await model.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task AutomaticPathReuseDoesNotAllowDuplicateManualWorkWhenOldResultsAreCleared()
+    {
+        using FolderWatchService watches = new();
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text, folderWatchService: watches);
+        string folder = Path.GetFullPath("watched");
+        model.WatchedFolders.Add(new(folder, true, Text));
+        string path = Path.Combine(folder, "reused.png");
+        model.Submit([path]);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        model.SubmitWatchArrival(new(path, folder, CancellationToken.None));
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.HasCount(2, model.Submissions);
+        model.ClearCompleted();
+        model.Submit([path]);
+        Assert.HasCount(1, model.Submissions);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        await model.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task AutomaticReadinessFailureIsVisibleAndDoesNotStopTheQueue()
+    {
+        using FolderWatchService watches = new();
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text, folderWatchService: watches);
+        string folder = Path.GetFullPath("watched");
+        model.WatchedFolders.Add(new(folder, true, Text));
+        WatchArrival unreadable = new(Path.Combine(folder, "unreadable.png"), folder, CancellationToken.None)
+        {
+            Readiness = Task.FromResult(false)
+        };
+        model.SubmitWatchArrival(unreadable);
+        model.Submit(["next.png"]);
+        Assert.AreEqual("Failed", model.Submissions[0].Status);
+        StringAssert.Contains(model.Submissions[0].Detail, "WatchReadinessTimeout");
+        Assert.HasCount(1, optimizer.Calls);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+        Assert.AreEqual("Optimized", model.Submissions[1].Status);
+        await model.StopAsync();
+    }
+
+    [TestMethod]
     public async Task ClearCompletedAvailabilityTracksProcessingRetryAndClearing()
     {
         ControlledOptimizer optimizer = new();
@@ -502,6 +629,16 @@ public sealed class SubmissionQueueTests
 
     private sealed class MemorySettings : ISettingsStore
     {
+        private IReadOnlyList<WatchedFolderSettings> folders = [];
+        public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders() => folders;
+        public void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> values)
+        {
+            if (FailSave)
+            {
+                throw new IOException("Cannot save settings");
+            }
+            folders = values;
+        }
         public MetadataOptions Metadata { get; set; } = MetadataOptions.Default;
         public bool FailSave { get; set; }
         public bool FailLoadOutput { get; set; }

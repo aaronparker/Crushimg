@@ -38,6 +38,14 @@ _Avoid_: Folder, batch setting
 A submission's status, original size, resulting size and savings, retained only until cleared or the window closes.
 _Avoid_: History, saved report
 
+**Watched folder**:
+A folder selected for automatic optimization of **New arrivals**, with a saved enabled or disabled choice.
+_Avoid_: Hot folder, monitored directory
+
+**New arrival**:
+An image newly added directly to a **Watched folder** while monitoring is active, rather than an existing image being edited or overwritten.
+_Avoid_: File change, existing image
+
 **Preferred priority**:
 The user's saved choice of Normal or Low for ImageTrim, retained even when an **Enforced priority** overrides it.
 _Avoid_: Effective priority, administrator setting

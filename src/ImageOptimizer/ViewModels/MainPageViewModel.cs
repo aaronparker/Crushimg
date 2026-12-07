@@ -25,13 +25,15 @@ public sealed partial class MainPageViewModel : ObservableObject
     private bool deleting;
 
     public MainPageViewModel(IImageOptimizationService optimizer, ISettingsStore settings, Func<string, string> text,
-        IOriginalRecycler? recycler = null, IProcessPriorityService? priorityService = null)
+        IOriginalRecycler? recycler = null, IProcessPriorityService? priorityService = null,
+        FolderWatchService? folderWatchService = null)
     {
         this.optimizer = optimizer;
         this.settings = settings;
         this.text = text;
         this.recycler = recycler ?? new OriginalRecycler();
         this.priorityService = priorityService ?? new ProcessPriorityService();
+        this.folderWatchService = folderWatchService;
         Activity = text("Idle");
         try
         {
@@ -92,6 +94,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         }
 
         RefreshPriority();
+        LoadWatchedFolders();
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];
@@ -337,10 +340,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             }
         }
 
-        if (!pumping)
-        {
-            worker = PumpAsync();
-        }
+        StartPumpIfIdle();
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
@@ -352,7 +352,8 @@ public sealed partial class MainPageViewModel : ObservableObject
             return;
         }
 
-        foreach (Submission submission in Submissions.Where(item => item.IsCompleted && !item.OriginalRecycled))
+        foreach (Submission submission in Submissions.Where(item => item.IsCompleted && !item.OriginalRecycled)
+            .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()))
         {
             submission.PrepareForRetry(
                 MetadataPolicyForPath(submission.Path),
@@ -377,8 +378,11 @@ public sealed partial class MainPageViewModel : ObservableObject
 
         foreach (Submission submission in Submissions.Where(item => item.IsCompleted).ToArray())
         {
-            submitted.Remove(submission.Path);
             Submissions.Remove(submission);
+            if (!Submissions.Any(item => string.Equals(item.Path, submission.Path, StringComparison.OrdinalIgnoreCase)))
+            {
+                submitted.Remove(submission.Path);
+            }
         }
         OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
@@ -390,9 +394,14 @@ public sealed partial class MainPageViewModel : ObservableObject
         IsAccepting = false;
         Activity = text("Closing");
         cancellation.Cancel();
+        Task stopWatching = folderWatchService?.StopAsync() ?? Task.CompletedTask;
+        if (!pumping && pending.Count > 0)
+        {
+            worker = PumpAsync();
+        }
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
-        await Task.WhenAll(worker, recycling);
+        await Task.WhenAll(worker, recycling, stopWatching);
     }
 
     public Task WhenIdleAsync() => worker;
@@ -448,6 +457,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             OnPropertyChanged(nameof(CanClearCompleted));
             OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(CanDeleteOriginals));
+            StartPumpIfIdle();
         }
     }
 
@@ -487,21 +497,57 @@ public sealed partial class MainPageViewModel : ObservableObject
             RefreshPriority();
             while (pending.TryDequeue(out Submission? submission))
             {
+                if (submission.IsCompleted)
+                {
+                    FinishWatchSubmission(submission);
+                    continue;
+                }
                 if (cancellation.IsCancellationRequested)
                 {
-                    submission.Status = text("Cancelled");
-                    submission.Detail = text("CancelledDetail");
-                    submission.IsCompleted = true;
-                    OnPropertyChanged(nameof(CanClearCompleted));
+                    MarkCancelled(submission, "CancelledDetail");
+                    FinishWatchSubmission(submission);
                     continue;
                 }
 
-                submission.Status = text("Processing");
-                Activity = string.Format(CultureInfo.CurrentCulture, text("ProcessingFormat"), submission.Name);
                 OptimizationResult result;
                 try
                 {
-                    result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions, submission.Preset);
+                    bool ready = true;
+                    if (submission.WatchArrival is WatchArrival arrival)
+                    {
+                        submission.Status = text("WatchWaitingForFile");
+                        Activity = string.Format(CultureInfo.CurrentCulture, text("WatchWaitingFormat"), submission.Name);
+                        ready = await arrival.Readiness;
+                        if (arrival.Token.IsCancellationRequested || submission.IsCompleted)
+                        {
+                            MarkCancelled(submission, "WatchPendingCancelled");
+                            FinishWatchSubmission(submission);
+                            continue;
+                        }
+                        if (folderWatchService!.IsGenerated(submission.Path))
+                        {
+                            submission.IsCompleted = true;
+                            Submissions.Remove(submission);
+                            if (!Submissions.Any(item => string.Equals(item.Path, submission.Path, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                submitted.Remove(submission.Path);
+                            }
+                            FinishWatchSubmission(submission);
+                            continue;
+                        }
+                    }
+                    if (ready)
+                    {
+                        submission.IsProcessing = true;
+                        submission.Status = text("Processing");
+                        Activity = string.Format(CultureInfo.CurrentCulture, text("ProcessingFormat"), submission.Name);
+                        UpdateWatchCounts();
+                        result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions, submission.Preset);
+                    }
+                    else
+                    {
+                        result = new(OptimizationStatus.Failed, 0, 0, text("WatchReadinessTimeout"));
+                    }
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
@@ -542,6 +588,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                     }
                 }
                 submission.IsCompleted = true;
+                FinishWatchSubmission(submission);
                 OnPropertyChanged(nameof(CanClearCompleted));
             }
         }

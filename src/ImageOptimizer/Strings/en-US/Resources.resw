@@ -10,6 +10,30 @@
   <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
   <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
+  <data name="WatchNavigation.Content" xml:space="preserve"><value>Watch</value></data>
+  <data name="WatchNavigation.AutomationProperties.Name" xml:space="preserve"><value>Watch folders</value></data>
+  <data name="WatchOutputNotice.Message" xml:space="preserve"><value>New images use your current optimization, metadata and output settings, including replacing or recycling originals when enabled. Results appear in Images. Only direct folder contents are watched while Image Trim is open; existing images and arrivals missed while monitoring is off are not processed.</value></data>
+  <data name="WatchOutputNotice.AutomationProperties.Name" xml:space="preserve"><value>Automatic optimization settings and monitoring limits</value></data>
+  <data name="AddWatchFolder.Label" xml:space="preserve"><value>Add folder</value></data>
+  <data name="AddWatchFolder.AutomationProperties.Name" xml:space="preserve"><value>Add a watched folder</value></data>
+  <data name="WatchEmptyHelp.Text" xml:space="preserve"><value>Add a folder to automatically optimize new PNG/APNG, JPEG/MPO and WebP images. Each folder starts enabled. Subfolders and existing images are not processed.</value></data>
+  <data name="WatchFolders.AutomationProperties.Name" xml:space="preserve"><value>Watched folders</value></data>
+  <data name="RemoveWatchFolder.Content" xml:space="preserve"><value>Remove</value></data>
+  <data name="WatchRemoveAutomationFormat" xml:space="preserve"><value>Remove watched folder {0} without deleting files</value></data>
+  <data name="WatchFolderToggle.OnContent" xml:space="preserve"><value>Enabled</value></data>
+  <data name="WatchFolderToggle.OffContent" xml:space="preserve"><value>Disabled</value></data>
+  <data name="WatchWatching" xml:space="preserve"><value>Watching</value></data>
+  <data name="WatchDisabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="WatchUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="WatchError" xml:space="preserve"><value>Error</value></data>
+  <data name="WatchActivityFormat" xml:space="preserve"><value>Queued: {0} | Processing: {1}</value></data>
+  <data name="WatchMonitoringGap" xml:space="preserve"><value>Monitoring was interrupted: {0}. Monitoring resumes automatically when possible, without processing missed images.</value></data>
+  <data name="WatchFolderUnavailable" xml:space="preserve"><value>This watched folder is no longer available for changes.</value></data>
+  <data name="WatchWaitingForFile" xml:space="preserve"><value>Waiting for file</value></data>
+  <data name="WatchWaitingFormat" xml:space="preserve"><value>Waiting for {0} to finish writing</value></data>
+  <data name="WatchReadinessTimeout" xml:space="preserve"><value>The image did not finish writing or become readable within two minutes. Retry from Images when the file is ready.</value></data>
+  <data name="WatchPendingCancelled" xml:space="preserve"><value>Automatic work was discarded because monitoring stopped or the image was removed or renamed. The original was not replaced.</value></data>
+  <data name="InvalidWatchedFolders" xml:space="preserve"><value>The saved watched folders are invalid. No folders were restored; add them again to save a valid configuration.</value></data>
   <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG/APNG, JPEG/MPO or WebP files anywhere in this window, or open files to start immediately.</value></data>
   <data name="OpenFiles.Label" xml:space="preserve"><value>Open files</value></data>
   <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
@@ -115,7 +139,7 @@
   <data name="JpegMetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Strip JPEG metadata</value></data>
   <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG/APNG, JPEG/MPO and WebP image files, including supported animations and multi-image containers.</value></data>
-  <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
+  <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Use Watch to monitor folders for new images.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
   <data name="InvalidTheme" xml:space="preserve"><value>The saved app theme is invalid. The Windows system setting is active.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>

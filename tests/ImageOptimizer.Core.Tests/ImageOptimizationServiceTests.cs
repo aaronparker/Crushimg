@@ -368,22 +368,28 @@ public sealed class ImageOptimizationServiceTests
     [TestMethod]
     public async Task SmallerVerifiedJpegIsCommittedAtomically()
     {
+        RecordingPublicationObserver observer = new();
+        ImageOptimizationService observedService = new(observer);
         string path = Path.Combine(directory, "unoptimized.jpg");
         using MagickImage image = new(MagickColors.Red, 128, 128);
         image.Quality = 80;
         byte[] before = image.ToByteArray(new JpegWriteDefines { OptimizeCoding = false });
         File.WriteAllBytes(path, before);
-        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
+        OptimizationResult result = await observedService.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None);
         Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
         byte[] after = File.ReadAllBytes(path);
         Assert.IsTrue(after.Length < before.Length);
         Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
         Assert.HasCount(1, Directory.GetFiles(directory));
+        CollectionAssert.AreEqual(new[] { path }, observer.Started.ToArray());
+        CollectionAssert.AreEqual(new[] { (path, true) }, observer.Finished.ToArray());
     }
 
     [TestMethod]
     public async Task SaveAsNewKeepsOriginalAndNumbersExistingOutputs()
     {
+        RecordingPublicationObserver observer = new();
+        ImageOptimizationService observedService = new(observer);
         string path = Path.Combine(directory, "unoptimized.jpg");
         using MagickImage image = new(MagickColors.Red, 128, 128);
         image.Quality = 80;
@@ -392,7 +398,7 @@ public sealed class ImageOptimizationServiceTests
         string existing = Path.Combine(directory, "unoptimized-optimized.jpg");
         File.WriteAllBytes(existing, [9, 8, 7]);
 
-        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+        OptimizationResult result = await observedService.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
             new OutputOptions(true, OutputOptions.DefaultTemplate));
 
         Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
@@ -403,6 +409,32 @@ public sealed class ImageOptimizationServiceTests
         Assert.IsTrue(after.Length < before.Length);
         Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
         Assert.HasCount(3, Directory.GetFiles(directory));
+        CollectionAssert.AreEqual(new[] { existing, result.OutputPath! }, observer.Started.ToArray());
+        CollectionAssert.AreEqual(new[] { (existing, false), (result.OutputPath!, true) }, observer.Finished.ToArray());
+        Assert.IsFalse(observer.OutputExistedBeforePublication);
+    }
+
+    private sealed class RecordingPublicationObserver : IImagePublicationObserver
+    {
+        public List<string> Started { get; } = [];
+        public List<(string, bool)> Finished { get; } = [];
+        public bool OutputExistedBeforePublication { get; private set; }
+
+        public void PublicationStarting(string path)
+        {
+            Started.Add(path);
+            OutputExistedBeforePublication = File.Exists(path);
+        }
+
+        public void PublicationFinished(string path, bool published)
+        {
+            if (published)
+            {
+                Assert.IsTrue(File.Exists(path));
+                ImageFileIdentity.Read(path);
+            }
+            Finished.Add((path, published));
+        }
     }
 
     [TestMethod]
