@@ -143,21 +143,25 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <InfoBar Grid.Row="0" Severity="Error" IsClosable="True" Closed="OnErrorClosed"
-                             AutomationProperties.AutomationId="WatchErrorBanner"
-                             IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
-                             Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
-                    <InfoBar Grid.Row="1" x:Uid="WatchOutputNotice" Severity="Informational"
-                             IsOpen="True" IsClosable="False" />
-                    <CommandBar Grid.Row="2" Background="{x:Null}" DefaultLabelPosition="Right"
+                    <StackPanel Grid.Row="0" Spacing="12">
+                        <InfoBar Severity="Error" IsClosable="True" Closed="OnErrorClosed"
+                                 AutomationProperties.AutomationId="WatchErrorBanner"
+                                 IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
+                                 Visibility="{x:Bind local:MainPage.TextVisibility(ViewModel.Error), Mode=OneWay}"
+                                 Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
+                        <InfoBar x:Name="WatchOutputNotice" x:Uid="WatchOutputNotice" Severity="Informational"
+                                 IsOpen="{x:Bind ViewModel.IsWatchOutputNoticeOpen, Mode=OneWay}"
+                                 IsClosable="True" Closing="OnWatchOutputNoticeClosing"
+                                 Visibility="{x:Bind local:MainPage.BooleanVisibility(ViewModel.IsWatchOutputNoticeOpen), Mode=OneWay}" />
+                    </StackPanel>
+                    <CommandBar Grid.Row="1" Background="{x:Null}" DefaultLabelPosition="Right"
                                 HorizontalContentAlignment="Left">
                         <AppBarButton x:Uid="AddWatchFolder" Icon="Add" Click="OnAddWatchFolder"
                                       AutomationProperties.AutomationId="AddWatchFolder" />
                     </CommandBar>
-                    <Grid Grid.Row="3">
+                    <Grid Grid.Row="2">
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1" CornerRadius="{ThemeResource OverlayCornerRadius}" />
@@ -168,6 +172,8 @@
                         <ListView x:Name="WatchFolders" x:Uid="WatchFolders"
                                   ItemsSource="{x:Bind ViewModel.WatchedFolders, Mode=OneTime}"
                                   SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                                  ContainerContentChanging="OnWatchContainerContentChanging"
+                                  SelectionChanged="OnWatchSelectionChanged"
                                   AutomationProperties.AutomationId="WatchFolders">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
@@ -190,21 +196,29 @@
                                         <TextBlock Text="{x:Bind Path, Mode=OneTime}" TextWrapping="Wrap"
                                                    ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}"
                                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                        <Button Grid.Column="1" x:Uid="RemoveWatchFolder"
-                                                Tag="{x:Bind}" Click="OnRemoveWatchFolder"
-                                                AutomationProperties.Name="{x:Bind RemoveAutomationName, Mode=OneTime}"
-                                                AutomationProperties.AutomationId="RemoveWatchFolder" />
                                         <StackPanel Grid.Row="1" Spacing="4">
                                             <TextBlock Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap"
                                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                             <TextBlock Text="{x:Bind Activity, Mode=OneWay}" TextWrapping="Wrap"
                                                        Style="{ThemeResource CaptionTextBlockStyle}" />
                                         </StackPanel>
-                                        <ToggleSwitch Grid.Row="1" Grid.Column="1" x:Uid="WatchFolderToggle"
-                                                      IsOn="{x:Bind IsEnabled, Mode=OneWay}" Tag="{x:Bind}"
-                                                      Toggled="OnWatchFolderToggled" VerticalAlignment="Center"
-                                                      AutomationProperties.Name="{x:Bind Path, Mode=OneTime}"
-                                                      AutomationProperties.AutomationId="WatchFolderToggle" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock Text="{x:Bind EnabledLabel, Mode=OneWay}" VerticalAlignment="Center"
+                                                       Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <ToggleSwitch OnContent="" OffContent="" MinWidth="0"
+                                                          IsOn="{x:Bind IsEnabled, Mode=OneWay}" Tag="{x:Bind}"
+                                                          Toggled="OnWatchFolderToggled"
+                                                          AutomationProperties.Name="{x:Bind Path, Mode=OneTime}"
+                                                          AutomationProperties.AutomationId="WatchFolderToggle" />
+                                        </StackPanel>
+                                        <!-- Match the switch track's edge, excluding its built-in content gap. -->
+                                        <Button Grid.Row="1" Grid.Column="1" x:Uid="RemoveWatchFolder"
+                                                HorizontalAlignment="Right" Margin="0,0,12,0"
+                                                Visibility="Collapsed"
+                                                Tag="{x:Bind}" Click="OnRemoveWatchFolder"
+                                                AutomationProperties.Name="{x:Bind RemoveAutomationName, Mode=OneTime}"
+                                                AutomationProperties.AutomationId="RemoveWatchFolder" />
                                         <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{x:Bind Detail, Mode=OneWay}"
                                                    Visibility="{x:Bind local:MainPage.TextVisibility(Detail), Mode=OneWay}"
                                                    TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" />

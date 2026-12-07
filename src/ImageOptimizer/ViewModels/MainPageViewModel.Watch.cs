@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using CommunityToolkit.Mvvm.ComponentModel;
 using ImageOptimizer.Services;
 
 namespace ImageOptimizer.ViewModels;
@@ -11,6 +12,15 @@ public sealed partial class MainPageViewModel
     private bool watchingStarted;
 
     public ObservableCollection<WatchedFolder> WatchedFolders { get; } = [];
+
+    [ObservableProperty]
+    public partial bool IsWatchOutputNoticeOpen { get; private set; } = true;
+
+    public void DismissWatchOutputNotice()
+    {
+        settings.SaveWatchOutputNoticeDismissed(true);
+        IsWatchOutputNoticeOpen = false;
+    }
 
     private void LoadWatchedFolders()
     {

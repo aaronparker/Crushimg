@@ -24,6 +24,11 @@ public sealed record WatchedFolderSettings(string Path, bool IsEnabled = true);
 
 public interface ISettingsStore
 {
+    bool LoadWatchOutputNoticeDismissed() => false;
+
+    void SaveWatchOutputNoticeDismissed(bool dismissed) =>
+        throw new NotSupportedException("This settings store does not support notice dismissal.");
+
     IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders() => [];
 
     void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> folders) =>

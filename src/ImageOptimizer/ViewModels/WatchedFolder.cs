@@ -12,7 +12,10 @@ public sealed partial class WatchedFolder(string path, bool enabled, Func<string
         string.Format(CultureInfo.CurrentCulture, text("WatchRemoveAutomationFormat"), Path);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EnabledLabel))]
     public partial bool IsEnabled { get; set; } = enabled;
+
+    public string EnabledLabel => text(IsEnabled ? "WatchEnabled" : "WatchDisabled");
 
     [ObservableProperty]
     public partial string Status { get; set; } = text(enabled ? "WatchUnavailable" : "WatchDisabled");

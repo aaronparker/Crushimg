@@ -8,6 +8,31 @@ namespace ImageOptimizer.App.Tests;
 public sealed class SubmissionQueueTests
 {
     [TestMethod]
+    public async Task WatchNoticeDismissalPersistsAcrossViewModels()
+    {
+        MemorySettings settings = new();
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        Assert.IsTrue(model.IsWatchOutputNoticeOpen);
+        model.DismissWatchOutputNotice();
+        Assert.IsFalse(model.IsWatchOutputNoticeOpen);
+        MainPageViewModel reopened = new(new ControlledOptimizer(), settings, Text);
+        Assert.IsFalse(reopened.IsWatchOutputNoticeOpen);
+        await model.StopAsync();
+        await reopened.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task FailedWatchNoticeSaveKeepsTheNoticeOpen()
+    {
+        MemorySettings settings = new() { FailSave = true };
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        Assert.ThrowsExactly<IOException>(() => model.DismissWatchOutputNotice());
+        Assert.IsTrue(model.IsWatchOutputNoticeOpen);
+        Assert.IsFalse(settings.LoadWatchOutputNoticeDismissed());
+        await model.StopAsync();
+    }
+
+    [TestMethod]
     public async Task AutomaticSubmissionsShareTheQueueAndCaptureSettingsBeforeProcessing()
     {
         using FolderWatchService watches = new();
@@ -629,6 +654,17 @@ public sealed class SubmissionQueueTests
 
     private sealed class MemorySettings : ISettingsStore
     {
+        private bool watchOutputNoticeDismissed;
+        public bool LoadWatchOutputNoticeDismissed() => watchOutputNoticeDismissed;
+        public void SaveWatchOutputNoticeDismissed(bool dismissed)
+        {
+            if (FailSave)
+            {
+                throw new IOException("Cannot save settings");
+            }
+            watchOutputNoticeDismissed = dismissed;
+        }
+
         private IReadOnlyList<WatchedFolderSettings> folders = [];
         public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders() => folders;
         public void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> values)

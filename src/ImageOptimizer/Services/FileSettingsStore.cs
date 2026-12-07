@@ -6,6 +6,15 @@ namespace ImageOptimizer.Services;
 
 public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
 {
+    public bool LoadWatchOutputNoticeDismissed() => Read().WatchOutputNoticeDismissed ?? false;
+
+    public void SaveWatchOutputNoticeDismissed(bool dismissed)
+    {
+        FileSettings settings = Read();
+        settings.WatchOutputNoticeDismissed = dismissed;
+        Write(settings);
+    }
+
     public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders()
     {
         return ValidateWatchedFolders(Read().WatchedFolders, text);
@@ -298,6 +307,7 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
 internal sealed class FileSettings
 {
+    public bool? WatchOutputNoticeDismissed { get; set; }
     public List<FileWatchedFolder>? WatchedFolders { get; set; }
     public string? AppTheme { get; set; }
     public string? ProcessPriority { get; set; }

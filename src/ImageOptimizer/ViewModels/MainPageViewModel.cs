@@ -95,6 +95,14 @@ public sealed partial class MainPageViewModel : ObservableObject
 
         RefreshPriority();
         LoadWatchedFolders();
+        try
+        {
+            IsWatchOutputNoticeOpen = !settings.LoadWatchOutputNoticeDismissed();
+        }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];

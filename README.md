@@ -33,6 +33,8 @@ After processing finishes, **Delete originals** offers to move originals of succ
 
 The dismissible message banner appears on Images, Watch and Settings. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
 
+The Watch output notice appears above the toolbar until dismissed. Its dismissal is saved across app restarts.
+
 **Watch** automatically optimizes new images added directly to selected folders while Image Trim is open. Add a folder with the folder picker; it starts enabled, and its path and toggle choice are saved across restarts. Remove only removes the watch entry, never the folder or its files. Accessible local, removable-drive and network folders can be selected, subject to the optimizer's existing filesystem safety requirements.
 
 Existing images, subfolders, edits, overwrites and images missed while monitoring is off are not processed. New copies, moves and completed temporary-file renames are eligible; generated Image Trim outputs are excluded to prevent loops. A file must become readable and stop changing for two seconds, within a two-minute readiness window, before optimization begins. A stalled arrival gets an explanatory failed result that can be retried from Images.

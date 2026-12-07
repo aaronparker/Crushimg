@@ -32,6 +32,7 @@ public sealed partial class MainPage : Page
 
     public static bool HasText(string value) => !string.IsNullOrEmpty(value);
     public static Visibility TextVisibility(string value) => HasText(value) ? Visibility.Visible : Visibility.Collapsed;
+    public static Visibility BooleanVisibility(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static int PresetIndex(OptimizationPreset preset) => (int)preset;
     public static int ProcessPriorityIndex(ProcessPriority priority) => (int)priority;
     public static bool Not(bool value) => !value;
@@ -222,6 +223,77 @@ public sealed partial class MainPage : Page
         }
         catch (Exception exception)
         {
+            ViewModel.ReportError(exception);
+        }
+    }
+
+    private void OnWatchContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        SelectorItem container = args.ItemContainer;
+        if (args.Phase == 0)
+        {
+            container.PointerEntered -= OnWatchRowPointerEntered;
+            container.PointerExited -= OnWatchRowPointerExited;
+            container.Tag = false;
+            if (!args.InRecycleQueue)
+            {
+                container.PointerEntered += OnWatchRowPointerEntered;
+                container.PointerExited += OnWatchRowPointerExited;
+                args.RegisterUpdateCallback(OnWatchContainerContentChanging);
+            }
+        }
+        UpdateWatchRemoveVisibility(container);
+    }
+
+    private void OnWatchRowPointerEntered(object sender, PointerRoutedEventArgs args)
+    {
+        SelectorItem container = (SelectorItem)sender;
+        container.Tag = true;
+        UpdateWatchRemoveVisibility(container);
+    }
+
+    private void OnWatchRowPointerExited(object sender, PointerRoutedEventArgs args)
+    {
+        SelectorItem container = (SelectorItem)sender;
+        container.Tag = false;
+        UpdateWatchRemoveVisibility(container);
+    }
+
+    private void OnWatchSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        foreach (object item in args.AddedItems.Concat(args.RemovedItems))
+        {
+            if (WatchFolders.ContainerFromItem(item) is ListViewItem container)
+            {
+                UpdateWatchRemoveVisibility(container);
+            }
+        }
+    }
+
+    private static void UpdateWatchRemoveVisibility(SelectorItem container)
+    {
+        if (container.ContentTemplateRoot is Grid row)
+        {
+            foreach (Button button in row.Children.OfType<Button>())
+            {
+                button.Visibility = BooleanVisibility(container.IsSelected || container.Tag is true);
+            }
+        }
+    }
+
+    private void OnWatchOutputNoticeClosing(InfoBar sender, InfoBarClosingEventArgs args)
+    {
+        if (args.Reason != InfoBarCloseReason.CloseButton)
+        {
+            return;
+        }
+        try
+        {
+            ViewModel.DismissWatchOutputNotice();
+        }
+        catch (Exception exception)
+        {
+            args.Cancel = true;
             ViewModel.ReportError(exception);
         }
     }

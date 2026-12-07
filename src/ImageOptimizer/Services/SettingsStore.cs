@@ -14,6 +14,21 @@ public sealed class SettingsStore : ISettingsStore
     private const string WindowPlacementKey = "WindowPlacement";
     private const string ProcessPriorityKey = "ProcessPriority";
     private const string WatchedFoldersKey = "WatchedFolders";
+    private const string WatchOutputNoticeDismissedKey = "WatchOutputNoticeDismissed";
+
+    public bool LoadWatchOutputNoticeDismissed()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[WatchOutputNoticeDismissedKey];
+        return value switch
+        {
+            null => false,
+            bool dismissed => dismissed,
+            _ => throw new InvalidDataException(Strings.Get("InvalidSettings"))
+        };
+    }
+
+    public void SaveWatchOutputNoticeDismissed(bool dismissed) =>
+        GetApplicationData().LocalSettings.Values[WatchOutputNoticeDismissedKey] = dismissed;
 
     public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders()
     {
