@@ -56,9 +56,10 @@
   <data name="JpegMetadataCard.Description" xml:space="preserve"><value>Removes EXIF (including GPS and orientation), XMP, color profiles and comments. JFIF and Adobe markers are kept; colors or orientation may change.</value></data>
   <data name="JpegMetadataCard.AutomationProperties.Name" xml:space="preserve"><value>Strip JPEG metadata</value></data>
   <data name="OutputSection.Header" xml:space="preserve"><value>Output</value></data>
+  <data name="OutputSection.Description" xml:space="preserve"><value>Save optimized images as new files</value></data>
   <data name="OutputSection.AutomationProperties.Name" xml:space="preserve"><value>Output</value></data>
-  <data name="SaveAsNewToggle.OffContent" xml:space="preserve"><value>Save optimized images as new files</value></data>
-  <data name="SaveAsNewToggle.OnContent" xml:space="preserve"><value>Save optimized images as new files</value></data>
+  <data name="SaveAsNewToggle.OffContent" xml:space="preserve"><value>Off</value></data>
+  <data name="SaveAsNewToggle.OnContent" xml:space="preserve"><value>On</value></data>
   <data name="SaveAsNewToggle.AutomationProperties.Name" xml:space="preserve"><value>Save optimized images as new files</value></data>
   <data name="FilenameTemplateCard.Header" xml:space="preserve"><value>Filename template</value></data>
   <data name="FilenameTemplateCard.Description" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>

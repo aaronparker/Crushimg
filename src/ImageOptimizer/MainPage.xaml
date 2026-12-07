@@ -199,6 +199,10 @@
                         </controls:SettingsExpander>
                         <controls:SettingsExpander x:Uid="OutputSection"
                                                    AutomationProperties.AutomationId="OutputSection">
+                            <controls:SettingsExpander.Resources>
+                                <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                                <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                            </controls:SettingsExpander.Resources>
                             <controls:SettingsExpander.HeaderIcon>
                                 <FontIcon Glyph="&#xE8E5;"
                                           FontFamily="{ThemeResource SymbolThemeFontFamily}" />
@@ -220,6 +224,10 @@
                                 </controls:SettingsCard>
                                 <controls:SettingsCard x:Uid="AutoRecycleCard"
                                                        Padding="58,16,44,16">
+                                    <controls:SettingsCard.Resources>
+                                        <x:Double x:Key="SettingsCardWrapThreshold">800</x:Double>
+                                        <x:Double x:Key="SettingsCardWrapNoIconThreshold">560</x:Double>
+                                    </controls:SettingsCard.Resources>
                                     <ToggleSwitch x:Name="AutoRecycleToggle" x:Uid="AutoRecycleToggle"
                                                   IsOn="{x:Bind ViewModel.AutomaticallyRecycleOriginals, Mode=OneWay}"
                                                   IsEnabled="{x:Bind ViewModel.SaveAsNewFile, Mode=OneWay}"
