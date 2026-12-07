@@ -47,7 +47,7 @@
   <data name="OptimizationSection.Description" xml:space="preserve"><value>Change the level of image compression</value></data>
   <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>
   <data name="MetadataSection.Header" xml:space="preserve"><value>Metadata</value></data>
-  <data name="MetadataSection.Description" xml:space="preserve"><value>Choose which image metadata to remove</value></data>
+  <data name="MetadataSection.Description" xml:space="preserve"><value>Preserving metadata is recommended. Choose which image metadata to remove.</value></data>
   <data name="MetadataSection.AutomationProperties.Name" xml:space="preserve"><value>Metadata</value></data>
   <data name="PngMetadataCard.Header" xml:space="preserve"><value>Strip PNG metadata</value></data>
   <data name="PngMetadataCard.Description" xml:space="preserve"><value>Removes color profiles, gamma, DPI, text, EXIF and XMP; transparency is kept. Colors or orientation may change.</value></data>
@@ -84,11 +84,11 @@
   <data name="LossyConfirmButton" xml:space="preserve"><value>Replace originals</value></data>
   <data name="LossyConfirmationRequired" xml:space="preserve"><value>Confirm before enabling lossy replacement of originals.</value></data>
   <data name="InvalidPreset" xml:space="preserve"><value>The saved optimization level is invalid. Lossless optimization is active.</value></data>
-  <data name="PngMetadataToggle.OffContent" xml:space="preserve"><value>Preserve metadata (recommended)</value></data>
-  <data name="PngMetadataToggle.OnContent" xml:space="preserve"><value>Strip metadata</value></data>
+  <data name="PngMetadataToggle.OffContent" xml:space="preserve"><value>Off</value></data>
+  <data name="PngMetadataToggle.OnContent" xml:space="preserve"><value>On</value></data>
   <data name="PngMetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Strip PNG metadata</value></data>
-  <data name="JpegMetadataToggle.OffContent" xml:space="preserve"><value>Preserve metadata (recommended)</value></data>
-  <data name="JpegMetadataToggle.OnContent" xml:space="preserve"><value>Strip metadata</value></data>
+  <data name="JpegMetadataToggle.OffContent" xml:space="preserve"><value>Off</value></data>
+  <data name="JpegMetadataToggle.OnContent" xml:space="preserve"><value>On</value></data>
   <data name="JpegMetadataToggle.AutomationProperties.Name" xml:space="preserve"><value>Strip JPEG metadata</value></data>
   <data name="FilenameTemplateBox.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG, JPEG and WebP image files.</value></data>
