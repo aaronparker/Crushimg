@@ -13,6 +13,9 @@ public sealed partial class MainPageViewModel : ObservableObject
     private readonly ISettingsStore settings;
     private readonly Func<string, string> text;
     private readonly IOriginalRecycler recycler;
+    private readonly IProcessPriorityService priorityService;
+    private string policyWarning = "";
+    private string applicationWarning = "";
     private readonly Queue<Submission> pending = new();
     private readonly HashSet<string> submitted = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation = new();
@@ -22,12 +25,13 @@ public sealed partial class MainPageViewModel : ObservableObject
     private bool deleting;
 
     public MainPageViewModel(IImageOptimizationService optimizer, ISettingsStore settings, Func<string, string> text,
-        IOriginalRecycler? recycler = null)
+        IOriginalRecycler? recycler = null, IProcessPriorityService? priorityService = null)
     {
         this.optimizer = optimizer;
         this.settings = settings;
         this.text = text;
         this.recycler = recycler ?? new OriginalRecycler();
+        this.priorityService = priorityService ?? new ProcessPriorityService();
         Activity = text("Idle");
         try
         {
@@ -76,6 +80,18 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             ReportError(exception);
         }
+
+        try
+        {
+            PreferredPriority = settings.LoadProcessPriority();
+        }
+        catch (Exception exception)
+        {
+            PreferredPriority = ProcessPriority.Normal;
+            ReportError(exception);
+        }
+
+        RefreshPriority();
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];
@@ -106,6 +122,24 @@ public sealed partial class MainPageViewModel : ObservableObject
     public partial AppTheme AppTheme { get; set; } = AppTheme.System;
 
     [ObservableProperty]
+    public partial ProcessPriority PreferredPriority { get; set; } = ProcessPriority.Normal;
+
+    [ObservableProperty]
+    public partial ProcessPriority EffectivePriority { get; set; } = ProcessPriority.Normal;
+
+    [ObservableProperty]
+    public partial ProcessPriority SelectedPriority { get; set; } = ProcessPriority.Normal;
+
+    [ObservableProperty]
+    public partial bool PriorityManaged { get; set; }
+
+    [ObservableProperty]
+    public partial string PriorityStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string PriorityWarning { get; set; } = "";
+
+    [ObservableProperty]
     public partial bool IsAccepting { get; set; } = true;
 
     [ObservableProperty]
@@ -130,6 +164,98 @@ public sealed partial class MainPageViewModel : ObservableObject
 
         settings.SaveAppTheme(theme);
         AppTheme = theme;
+    }
+
+    public void RefreshPriority()
+    {
+        ProcessPriorityPolicy policy = priorityService.ReadPolicy();
+        if (policy.Kind == ProcessPriorityPolicyKind.Invalid)
+        {
+            policyWarning = text("ProcessPriorityInvalidPolicyWarning");
+        }
+        else if (policy.Kind == ProcessPriorityPolicyKind.ReadFailure)
+        {
+            policyWarning = text("ProcessPriorityReadWarning");
+        }
+        else
+        {
+            policyWarning = "";
+        }
+
+        ProcessPriority requested;
+        if (policy.EnforcedPriority is ProcessPriority enforced)
+        {
+            PriorityManaged = true;
+            requested = enforced;
+            SelectedPriority = enforced;
+            PriorityStatus = text("ProcessPriorityManaged");
+        }
+        else
+        {
+            PriorityManaged = false;
+            requested = PreferredPriority;
+            SelectedPriority = PreferredPriority;
+            PriorityStatus = "";
+        }
+
+        ProcessPriorityApplicationResult result = priorityService.ApplyAndRead(requested);
+        EffectivePriority = result.EffectivePriority;
+        if (result.Failure is null)
+        {
+            applicationWarning = "";
+        }
+        else
+        {
+            string effectiveName = text(result.EffectivePriority == ProcessPriority.Low
+                ? "EffectivePriorityLow"
+                : "EffectivePriorityNormal");
+            applicationWarning = string.Format(CultureInfo.CurrentCulture,
+                text("ProcessPriorityApplicationWarning"), effectiveName);
+            Trace.TraceError("Process priority application failed. Effective priority: {0}. {1}",
+                effectiveName, result.Failure);
+        }
+
+        UpdatePriorityWarning();
+    }
+
+    public void SaveProcessPriority(ProcessPriority priority)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        RefreshPriority();
+        if (PriorityManaged)
+        {
+            return;
+        }
+
+        settings.SaveProcessPriority(priority);
+        PreferredPriority = priority;
+        ProcessPriorityApplicationResult result = priorityService.ApplyAndRead(priority);
+        EffectivePriority = result.EffectivePriority;
+        if (result.Failure is null)
+        {
+            applicationWarning = "";
+        }
+        else
+        {
+            string effectiveName = text(result.EffectivePriority == ProcessPriority.Low
+                ? "EffectivePriorityLow"
+                : "EffectivePriorityNormal");
+            applicationWarning = string.Format(CultureInfo.CurrentCulture,
+                text("ProcessPriorityApplicationWarning"), effectiveName);
+            Trace.TraceError("Process priority application failed. Effective priority: {0}. {1}",
+                effectiveName, result.Failure);
+        }
+        UpdatePriorityWarning();
+    }
+
+    private void UpdatePriorityWarning()
+    {
+        PriorityWarning = string.Join(Environment.NewLine,
+            new[] { policyWarning, applicationWarning }.Where(value => !string.IsNullOrEmpty(value)));
     }
 
     private MetadataPolicy MetadataPolicyForPath(string path)
@@ -358,6 +484,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         pumping = true;
         try
         {
+            RefreshPriority();
             while (pending.TryDequeue(out Submission? submission))
             {
                 if (cancellation.IsCancellationRequested)

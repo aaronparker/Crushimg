@@ -172,6 +172,34 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
         Write(settings);
     }
 
+    public ProcessPriority LoadProcessPriority()
+    {
+        string? value = Read().ProcessPriority;
+        if (value is null)
+        {
+            return ProcessPriority.Normal;
+        }
+
+        if (Enum.TryParse(value, out ProcessPriority priority) && Enum.IsDefined(priority))
+        {
+            return priority;
+        }
+
+        throw new InvalidDataException(text("InvalidProcessPriority"));
+    }
+
+    public void SaveProcessPriority(ProcessPriority priority)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        FileSettings settings = Read();
+        settings.ProcessPriority = priority.ToString();
+        Write(settings);
+    }
+
     private FileSettings Read()
     {
         try
@@ -217,6 +245,7 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 internal sealed class FileSettings
 {
     public string? AppTheme { get; set; }
+    public string? ProcessPriority { get; set; }
     public string? MetadataPolicy { get; set; }
     public FileMetadataOptions? MetadataOptions { get; set; }
     public string? OptimizationPreset { get; set; }

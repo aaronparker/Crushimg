@@ -29,7 +29,10 @@ public sealed partial class MainPage : Page
     }
 
     public static bool HasText(string value) => !string.IsNullOrEmpty(value);
+    public static Visibility TextVisibility(string value) => HasText(value) ? Visibility.Visible : Visibility.Collapsed;
     public static int PresetIndex(OptimizationPreset preset) => (int)preset;
+    public static int ProcessPriorityIndex(ProcessPriority priority) => (int)priority;
+    public static bool Not(bool value) => !value;
     public static int AppThemeIndex(AppTheme theme) => theme switch
     {
         AppTheme.Light => 0,
@@ -54,6 +57,10 @@ public sealed partial class MainPage : Page
 
         FilesPanel.Visibility = args.IsSettingsSelected ? Visibility.Collapsed : Visibility.Visible;
         SettingsPanel.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
+        if (args.IsSettingsSelected)
+        {
+            ViewModel.RefreshPriority();
+        }
     }
 
     private async void OnOpenFiles(object sender, RoutedEventArgs args)
@@ -250,6 +257,35 @@ public sealed partial class MainPage : Page
         {
             args.Handled = true;
             deferral.Complete();
+        }
+    }
+
+    private void OnProcessPriorityChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle || ProcessPriorityOptions.SelectedIndex is < 0 or > 1)
+        {
+            return;
+        }
+
+        ProcessPriority requested = (ProcessPriority)ProcessPriorityOptions.SelectedIndex;
+        if (requested == ViewModel.SelectedPriority)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveProcessPriority(requested);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            updatingToggle = true;
+            ProcessPriorityOptions.SelectedIndex = (int)ViewModel.SelectedPriority;
+            updatingToggle = false;
         }
     }
 

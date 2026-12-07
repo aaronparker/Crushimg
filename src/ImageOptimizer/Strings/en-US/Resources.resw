@@ -44,6 +44,7 @@
   <data name="SavingsLabel.Text" xml:space="preserve"><value>Saved</value></data>
   <data name="SettingsHeading.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="AppearanceHeading.Text" xml:space="preserve"><value>Appearance</value></data>
+  <data name="PerformanceHeading.Text" xml:space="preserve"><value>Performance</value></data>
   <data name="ImageProcessingHeading.Text" xml:space="preserve"><value>Image processing</value></data>
   <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
   <data name="AppThemeSection.Header" xml:space="preserve"><value>App theme</value></data>
@@ -68,6 +69,18 @@
   <data name="OutputSection.Header" xml:space="preserve"><value>Output</value></data>
   <data name="OutputSection.Description" xml:space="preserve"><value>Save optimized images as new files</value></data>
   <data name="OutputSection.AutomationProperties.Name" xml:space="preserve"><value>Output</value></data>
+  <data name="ProcessPrioritySection.Header" xml:space="preserve"><value>Process priority</value></data>
+  <data name="ProcessPrioritySection.Description" xml:space="preserve"><value>Set the CPU scheduling priority for Image Trim</value></data>
+  <data name="ProcessPrioritySection.AutomationProperties.Name" xml:space="preserve"><value>Process priority</value></data>
+  <data name="ProcessPriorityOptions.AutomationProperties.Name" xml:space="preserve"><value>Process priority</value></data>
+  <data name="ProcessPriorityNormal.Content" xml:space="preserve"><value>Normal</value></data>
+  <data name="ProcessPriorityLow.Content" xml:space="preserve"><value>Low</value></data>
+  <data name="ProcessPriorityManaged" xml:space="preserve"><value>Managed by your administrator.</value></data>
+  <data name="ProcessPriorityInvalidPolicyWarning" xml:space="preserve"><value>Image Trim found an unsupported or incorrectly typed administrator process priority policy. Your saved preference is in use.</value></data>
+  <data name="ProcessPriorityReadWarning" xml:space="preserve"><value>Image Trim could not read the administrator process priority policy. Your saved preference is in use.</value></data>
+  <data name="ProcessPriorityApplicationWarning" xml:space="preserve"><value>Image Trim could not apply the requested process priority. The effective priority is {0}. Optimization will continue.</value></data>
+  <data name="EffectivePriorityNormal" xml:space="preserve"><value>Normal</value></data>
+  <data name="EffectivePriorityLow" xml:space="preserve"><value>Low</value></data>
   <data name="SaveAsNewToggle.OffContent" xml:space="preserve"><value>Off</value></data>
   <data name="SaveAsNewToggle.OnContent" xml:space="preserve"><value>On</value></data>
   <data name="SaveAsNewToggle.AutomationProperties.Name" xml:space="preserve"><value>Save optimized images as new files</value></data>
@@ -107,6 +120,7 @@
   <data name="InvalidTheme" xml:space="preserve"><value>The saved app theme is invalid. The Windows system setting is active.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>
   <data name="InvalidWindowPlacement" xml:space="preserve"><value>The saved window position or size is invalid.</value></data>
+  <data name="InvalidProcessPriority" xml:space="preserve"><value>The saved process priority is invalid. Normal priority is active.</value></data>
   <data name="InvalidTemplate" xml:space="preserve"><value>Use {name} exactly once and only valid filename characters in the template.</value></data>
   <data name="ErrorFormat" xml:space="preserve"><value>Could not complete the operation: {0}</value></data>
   <data name="PackageIdentityRequired" xml:space="preserve"><value>Launch the installed MSIX app from Start or Open With. For development, use winapp run instead of the loose executable in the bin folder.</value></data>

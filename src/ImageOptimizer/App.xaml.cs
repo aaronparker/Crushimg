@@ -42,6 +42,7 @@ public partial class App : Application
             instance.Activated += OnActivated;
             ServiceProvider services = new ServiceCollection()
                 .AddSingleton<IImageOptimizationService, ImageOptimizationService>()
+                .AddSingleton<IProcessPriorityService, ProcessPriorityService>()
 #if UNPACKAGED
                 .AddSingleton<ISettingsStore>(_ => new FileSettingsStore(
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -51,7 +52,8 @@ public partial class App : Application
 #endif
                 .AddSingleton(provider => new MainPageViewModel(
                     provider.GetRequiredService<IImageOptimizationService>(),
-                    provider.GetRequiredService<ISettingsStore>(), Strings.Get))
+                    provider.GetRequiredService<ISettingsStore>(), Strings.Get,
+                    priorityService: provider.GetRequiredService<IProcessPriorityService>()))
                 .AddSingleton<MainPage>()
                 .AddSingleton<MainWindow>()
                 .BuildServiceProvider();

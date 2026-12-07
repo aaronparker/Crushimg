@@ -14,6 +14,12 @@ public enum AppTheme
     System
 }
 
+public enum ProcessPriority
+{
+    Normal,
+    Low
+}
+
 public interface ISettingsStore
 {
     AppTheme LoadAppTheme();
@@ -35,4 +41,13 @@ public interface ISettingsStore
     WindowPlacement? LoadWindowPlacement();
 
     void SaveWindowPlacement(WindowPlacement placement);
+
+    ProcessPriority LoadProcessPriority()
+    {
+        return ProcessPriority.Normal;
+    }
+
+    void SaveProcessPriority(ProcessPriority priority)
+    {
+    }
 }

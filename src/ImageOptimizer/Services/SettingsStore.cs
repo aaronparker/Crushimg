@@ -11,6 +11,7 @@ public sealed class SettingsStore : ISettingsStore
     private const string PresetKey = "OptimizationPreset";
     private const string OutputKey = "OutputOptions";
     private const string WindowPlacementKey = "WindowPlacement";
+    private const string ProcessPriorityKey = "ProcessPriority";
 
     public AppTheme LoadAppTheme()
     {
@@ -184,6 +185,32 @@ public sealed class SettingsStore : ISettingsStore
             ["Maximized"] = placement.Maximized
         };
         GetApplicationData().LocalSettings.Values[WindowPlacementKey] = composite;
+    }
+
+    public ProcessPriority LoadProcessPriority()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[ProcessPriorityKey];
+        if (value is null)
+        {
+            return ProcessPriority.Normal;
+        }
+
+        if (value is string text && Enum.TryParse(text, out ProcessPriority priority) && Enum.IsDefined(priority))
+        {
+            return priority;
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidProcessPriority"));
+    }
+
+    public void SaveProcessPriority(ProcessPriority priority)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        GetApplicationData().LocalSettings.Values[ProcessPriorityKey] = priority.ToString();
     }
 
     private static ApplicationData GetApplicationData()

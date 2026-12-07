@@ -34,12 +34,14 @@ public sealed class FileSettingsStoreTests
         Assert.AreEqual(OutputOptions.Default, store.LoadOutputOptions());
         Assert.IsNull(store.LoadWindowPlacement());
         Assert.AreEqual(AppTheme.System, store.LoadAppTheme());
+        Assert.AreEqual(ProcessPriority.Normal, store.LoadProcessPriority());
 
         store.SaveAppTheme(AppTheme.Dark);
         store.SaveMetadataOptions(new MetadataOptions(true, false));
         store.SavePreset(OptimizationPreset.HighQuality);
         store.SaveOutputOptions(new OutputOptions(true, "{name}-new", true));
         store.SaveWindowPlacement(new WindowPlacement(-100, 25, 800, 600, true));
+        store.SaveProcessPriority(ProcessPriority.Low);
 
         FileSettingsStore reopened = new(path, key => key);
         Assert.AreEqual(new MetadataOptions(true, false), reopened.LoadMetadataOptions());
@@ -47,6 +49,7 @@ public sealed class FileSettingsStoreTests
         Assert.AreEqual(new OutputOptions(true, "{name}-new", true), reopened.LoadOutputOptions());
         Assert.AreEqual(new WindowPlacement(-100, 25, 800, 600, true), reopened.LoadWindowPlacement());
         Assert.AreEqual(AppTheme.Dark, reopened.LoadAppTheme());
+        Assert.AreEqual(ProcessPriority.Low, reopened.LoadProcessPriority());
     }
 
     [TestMethod]
