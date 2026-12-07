@@ -30,6 +30,13 @@ public sealed partial class MainPage : Page
 
     public static bool HasText(string value) => !string.IsNullOrEmpty(value);
     public static int PresetIndex(OptimizationPreset preset) => (int)preset;
+    public static int AppThemeIndex(AppTheme theme) => theme switch
+    {
+        AppTheme.Light => 0,
+        AppTheme.Dark => 1,
+        AppTheme.System => 2,
+        _ => 2
+    };
     public static Visibility EmptyVisibility(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public void Submit(IEnumerable<string> paths)
@@ -263,6 +270,38 @@ public sealed partial class MainPage : Page
             updatingToggle = true;
             PngMetadataToggle.IsOn = ViewModel.RemovePngMetadata;
             JpegMetadataToggle.IsOn = ViewModel.RemoveJpegMetadata;
+            updatingToggle = false;
+        }
+    }
+
+    private void OnAppThemeChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle || AppThemeOptions.SelectedIndex is < 0 or > 2)
+        {
+            return;
+        }
+
+        AppTheme requested = AppThemeOptions.SelectedIndex switch
+        {
+            0 => AppTheme.Light,
+            1 => AppTheme.Dark,
+            _ => AppTheme.System
+        };
+        if (requested == ViewModel.AppTheme)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveAppTheme(requested);
+            App.MainWindow.ApplyTheme(requested);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            updatingToggle = true;
+            AppThemeOptions.SelectedIndex = AppThemeIndex(ViewModel.AppTheme);
             updatingToggle = false;
         }
     }

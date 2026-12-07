@@ -6,6 +6,34 @@ namespace ImageOptimizer.Services;
 
 public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
 {
+    public AppTheme LoadAppTheme()
+    {
+        string? value = Read().AppTheme;
+        if (value is null)
+        {
+            return AppTheme.System;
+        }
+
+        if (Enum.TryParse(value, out AppTheme theme) && Enum.IsDefined(theme))
+        {
+            return theme;
+        }
+
+        throw new InvalidDataException(text("InvalidTheme"));
+    }
+
+    public void SaveAppTheme(AppTheme theme)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme));
+        }
+
+        FileSettings settings = Read();
+        settings.AppTheme = theme.ToString();
+        Write(settings);
+    }
+
     public MetadataOptions LoadMetadataOptions()
     {
         FileSettings settings = Read();
@@ -188,6 +216,7 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
 internal sealed class FileSettings
 {
+    public string? AppTheme { get; set; }
     public string? MetadataPolicy { get; set; }
     public FileMetadataOptions? MetadataOptions { get; set; }
     public string? OptimizationPreset { get; set; }

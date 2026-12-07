@@ -31,6 +31,16 @@ public sealed partial class MainPageViewModel : ObservableObject
         Activity = text("Idle");
         try
         {
+            AppTheme = settings.LoadAppTheme();
+        }
+        catch (Exception exception)
+        {
+            AppTheme = Services.AppTheme.System;
+            ReportError(exception);
+        }
+
+        try
+        {
             MetadataOptions metadata = settings.LoadMetadataOptions();
             RemovePngMetadata = metadata.RemovePngMetadata;
             RemoveJpegMetadata = metadata.RemoveJpegMetadata;
@@ -93,6 +103,9 @@ public sealed partial class MainPageViewModel : ObservableObject
     public partial OptimizationPreset Preset { get; set; }
 
     [ObservableProperty]
+    public partial AppTheme AppTheme { get; set; } = AppTheme.System;
+
+    [ObservableProperty]
     public partial bool IsAccepting { get; set; } = true;
 
     [ObservableProperty]
@@ -106,6 +119,17 @@ public sealed partial class MainPageViewModel : ObservableObject
         settings.SaveMetadataOptions(new MetadataOptions(removePng, removeJpeg));
         RemovePngMetadata = removePng;
         RemoveJpegMetadata = removeJpeg;
+    }
+
+    public void SaveAppTheme(AppTheme theme)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme));
+        }
+
+        settings.SaveAppTheme(theme);
+        AppTheme = theme;
     }
 
     private MetadataPolicy MetadataPolicyForPath(string path)

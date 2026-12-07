@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         PageHost.Children.Add(page);
+        ApplyTheme(Page.ViewModel.AppTheme);
         UpdateMinimumWidth();
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(920 * scale), (int)(720 * scale)));
@@ -100,6 +101,18 @@ public sealed partial class MainWindow : Window
             double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
             presenter.PreferredMinimumWidth = (int)Math.Ceiling(MinimumWindowWidth * scale);
         }
+    }
+
+    public void ApplyTheme(AppTheme theme)
+    {
+        Root.RequestedTheme = theme switch
+        {
+            AppTheme.Light => ElementTheme.Light,
+            AppTheme.Dark => ElementTheme.Dark,
+            AppTheme.System => ElementTheme.Default,
+            _ => throw new ArgumentOutOfRangeException(nameof(theme))
+        };
+        SetCaptionColors();
     }
 
     private void SetBackdrop()

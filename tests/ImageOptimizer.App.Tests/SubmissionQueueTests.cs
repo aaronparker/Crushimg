@@ -507,6 +507,16 @@ public sealed class SubmissionQueueTests
         public bool FailLoadOutput { get; set; }
         public OutputOptions Output { get; set; } = OutputOptions.Default;
         public OptimizationPreset Preset { get; set; }
+        public AppTheme Theme { get; set; } = AppTheme.System;
+        public AppTheme LoadAppTheme() => Theme;
+        public void SaveAppTheme(AppTheme theme)
+        {
+            if (FailSave)
+            {
+                throw new IOException("Cannot save settings");
+            }
+            Theme = theme;
+        }
         public OptimizationPreset LoadPreset() => Preset;
         public void SavePreset(OptimizationPreset preset)
         {

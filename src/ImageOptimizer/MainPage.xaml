@@ -152,6 +152,32 @@
                         <InfoBar Severity="Error" IsClosable="True" Closed="OnErrorClosed"
                                  IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
                                  Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
+                        <TextBlock x:Uid="AppearanceHeading" Margin="0,8,0,4"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+                        <controls:SettingsExpander x:Uid="AppThemeSection"
+                                                   AutomationProperties.AutomationId="AppThemeSection">
+                            <controls:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE790;"
+                                          FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                            </controls:SettingsExpander.HeaderIcon>
+                            <controls:SettingsExpander.Items>
+                                <controls:SettingsCard ContentAlignment="Left"
+                                                       HorizontalContentAlignment="Stretch">
+                                    <RadioButtons x:Name="AppThemeOptions" x:Uid="AppThemeOptions"
+                                                  SelectedIndex="{x:Bind local:MainPage.AppThemeIndex(ViewModel.AppTheme), Mode=OneWay}"
+                                                  SelectionChanged="OnAppThemeChanged"
+                                                  AutomationProperties.AutomationId="AppThemeOptions">
+                                        <RadioButton x:Uid="AppThemeLight" AutomationProperties.AutomationId="AppThemeLight" />
+                                        <RadioButton x:Uid="AppThemeDark" AutomationProperties.AutomationId="AppThemeDark" />
+                                        <RadioButton x:Uid="AppThemeSystem" AutomationProperties.AutomationId="AppThemeSystem" />
+                                    </RadioButtons>
+                                </controls:SettingsCard>
+                            </controls:SettingsExpander.Items>
+                        </controls:SettingsExpander>
+                        <TextBlock x:Uid="ImageProcessingHeading" Margin="0,16,0,4"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
                         <controls:SettingsExpander x:Uid="OptimizationSection"
                                                    AutomationProperties.AutomationId="OptimizationSection">
                             <controls:SettingsExpander.HeaderIcon>
@@ -236,6 +262,9 @@
                                 </controls:SettingsCard>
                             </controls:SettingsExpander.Items>
                         </controls:SettingsExpander>
+                        <TextBlock x:Uid="AboutHeading" Margin="0,16,0,4"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
                         <controls:SettingsExpander x:Uid="AboutSection"
                                                    AutomationProperties.AutomationId="AboutSection">
                             <controls:SettingsExpander.HeaderIcon>

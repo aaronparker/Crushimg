@@ -43,6 +43,16 @@
   <data name="ResultLabel.Text" xml:space="preserve"><value>Resulting size</value></data>
   <data name="SavingsLabel.Text" xml:space="preserve"><value>Saved</value></data>
   <data name="SettingsHeading.Text" xml:space="preserve"><value>Settings</value></data>
+  <data name="AppearanceHeading.Text" xml:space="preserve"><value>Appearance</value></data>
+  <data name="ImageProcessingHeading.Text" xml:space="preserve"><value>Image processing</value></data>
+  <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
+  <data name="AppThemeSection.Header" xml:space="preserve"><value>App theme</value></data>
+  <data name="AppThemeSection.Description" xml:space="preserve"><value>Choose how Image Trim appears</value></data>
+  <data name="AppThemeSection.AutomationProperties.Name" xml:space="preserve"><value>App theme</value></data>
+  <data name="AppThemeOptions.AutomationProperties.Name" xml:space="preserve"><value>App theme</value></data>
+  <data name="AppThemeLight.Content" xml:space="preserve"><value>Light</value></data>
+  <data name="AppThemeDark.Content" xml:space="preserve"><value>Dark</value></data>
+  <data name="AppThemeSystem.Content" xml:space="preserve"><value>Use system setting</value></data>
   <data name="OptimizationSection.Header" xml:space="preserve"><value>Optimization</value></data>
   <data name="OptimizationSection.Description" xml:space="preserve"><value>Change the level of image compression</value></data>
   <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>
@@ -94,6 +104,7 @@
   <data name="AboutDetails.Text" xml:space="preserve"><value>A Windows desktop application built with WinUI 3, .NET 10 and Magick.NET. Supports PNG/APNG, JPEG/MPO and WebP image files, including supported animations and multi-image containers.</value></data>
   <data name="AboutSafety.Text" xml:space="preserve"><value>Saves only verified, strictly smaller images. Lossless is the default; optional lossy levels change pixels. Choose whether to replace the original or save a new file. Unsupported or unverifiable images stay unchanged. Folders are not accepted.</value></data>
   <data name="InvalidSettings" xml:space="preserve"><value>The saved metadata policy is invalid. Metadata preservation is active; choose a setting to save a valid policy.</value></data>
+  <data name="InvalidTheme" xml:space="preserve"><value>The saved app theme is invalid. The Windows system setting is active.</value></data>
   <data name="InvalidOutputSettings" xml:space="preserve"><value>The saved output settings are invalid. The default output settings are active.</value></data>
   <data name="InvalidWindowPlacement" xml:space="preserve"><value>The saved window position or size is invalid.</value></data>
   <data name="InvalidTemplate" xml:space="preserve"><value>Use {name} exactly once and only valid filename characters in the template.</value></data>

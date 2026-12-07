@@ -7,8 +7,19 @@ public sealed record MetadataOptions(bool RemovePngMetadata, bool RemoveJpegMeta
     public static MetadataOptions Default { get; } = new(false, false);
 }
 
+public enum AppTheme
+{
+    Light,
+    Dark,
+    System
+}
+
 public interface ISettingsStore
 {
+    AppTheme LoadAppTheme();
+
+    void SaveAppTheme(AppTheme theme);
+
     MetadataOptions LoadMetadataOptions();
 
     void SaveMetadataOptions(MetadataOptions options);

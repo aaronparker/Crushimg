@@ -5,11 +5,38 @@ namespace ImageOptimizer.Services;
 
 public sealed class SettingsStore : ISettingsStore
 {
+    private const string AppThemeKey = "AppTheme";
     private const string PolicyKey = "MetadataPolicy";
     private const string MetadataOptionsKey = "MetadataOptions";
     private const string PresetKey = "OptimizationPreset";
     private const string OutputKey = "OutputOptions";
     private const string WindowPlacementKey = "WindowPlacement";
+
+    public AppTheme LoadAppTheme()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[AppThemeKey];
+        if (value is null)
+        {
+            return AppTheme.System;
+        }
+
+        if (value is string text && Enum.TryParse(text, out AppTheme theme) && Enum.IsDefined(theme))
+        {
+            return theme;
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidTheme"));
+    }
+
+    public void SaveAppTheme(AppTheme theme)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme));
+        }
+
+        GetApplicationData().LocalSettings.Values[AppThemeKey] = theme.ToString();
+    }
 
     public MetadataOptions LoadMetadataOptions()
     {
