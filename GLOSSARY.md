@@ -9,7 +9,7 @@ The submitted image file, which remains untouched unless a **Verified candidate*
 _Avoid_: Backup, source copy
 
 **Lossless optimization**:
-A reduction in encoded file size that preserves decoded pixels, transparency, display characteristics and animation playback exactly.
+A reduction in encoded file size that preserves decoded pixels and transparency after applying the metadata policy. **Animation** playback and **Multi-image file** relationships are always preserved; display characteristics are preserved when metadata is preserved.
 _Avoid_: Visually lossless, quality reduction
 
 **Lossy optimization**:
@@ -28,8 +28,7 @@ A **Candidate** whose safety checks satisfy the submission's **Optimization pres
 _Avoid_: Probably lossless
 
 **Metadata policy**:
-The choice to preserve metadata or remove only metadata proven unnecessary to the image's appearance and playback.
-_Avoid_: Strip everything
+The choice to preserve metadata or strip supported PNG and JPEG metadata, potentially changing display characteristics or orientation.
 
 **Submission**:
 A file accepted for processing with the **Metadata policy** and **Optimization preset** in effect at that moment.
@@ -38,3 +37,39 @@ _Avoid_: Folder, batch setting
 **Session result**:
 A submission's status, original size, resulting size and savings, retained only until cleared or the window closes.
 _Avoid_: History, saved report
+
+**Run size reduction**:
+The combined size reduction from successful optimizations during the current application run, including optimized copies whose originals remain. Repeated successful optimizations each contribute; this is not necessarily disk space freed.
+_Avoid_: Disk space saved
+
+**Watched folder**:
+A folder selected for automatic optimization of **New arrivals**, with a saved enabled or disabled choice.
+_Avoid_: Hot folder, monitored directory
+
+**New arrival**:
+An image newly added directly to a **Watched folder** while monitoring is active, rather than an existing image being edited or overwritten.
+_Avoid_: File change, existing image
+
+**Preferred priority**:
+The user's saved choice of Normal or Low for ImageTrim, retained even when an **Enforced priority** overrides it.
+_Avoid_: Effective priority, administrator setting
+
+**Enforced priority**:
+The Normal or Low priority required by a valid administrator policy, taking precedence over the **Preferred priority**.
+_Avoid_: User preference, effective priority
+
+**Effective priority**:
+The actual scheduling priority of the running ImageTrim process, which can differ from the **Preferred priority** or **Enforced priority** when applying a change fails.
+_Avoid_: Requested priority, selected priority
+
+**Animation**:
+An ordered sequence of image frames with playback timing, looping, and compositing behaviour, including any separate still-image fallback.
+_Avoid_: Multi-image file
+
+**Multi-image file**:
+A single file containing multiple related images, which need not form an **Animation**.
+_Avoid_: Animation, first-frame image
+
+**Auxiliary image**:
+An image accompanying a primary image in a **Multi-image file**, potentially supplying information needed to interpret or display the primary image.
+_Avoid_: Thumbnail, animation frame

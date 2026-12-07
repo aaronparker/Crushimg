@@ -13,6 +13,9 @@ public sealed partial class MainPageViewModel : ObservableObject
     private readonly ISettingsStore settings;
     private readonly Func<string, string> text;
     private readonly IOriginalRecycler recycler;
+    private readonly IProcessPriorityService priorityService;
+    private string policyWarning = "";
+    private string applicationWarning = "";
     private readonly Queue<Submission> pending = new();
     private readonly HashSet<string> submitted = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource cancellation = new();
@@ -20,18 +23,36 @@ public sealed partial class MainPageViewModel : ObservableObject
     private Task recycling = Task.CompletedTask;
     private bool pumping;
     private bool deleting;
+    private decimal runBytesReduced;
+    private double runPercentageTotal;
+    private long runOptimizations;
 
     public MainPageViewModel(IImageOptimizationService optimizer, ISettingsStore settings, Func<string, string> text,
-        IOriginalRecycler? recycler = null)
+        IOriginalRecycler? recycler = null, IProcessPriorityService? priorityService = null,
+        FolderWatchService? folderWatchService = null)
     {
         this.optimizer = optimizer;
         this.settings = settings;
         this.text = text;
         this.recycler = recycler ?? new OriginalRecycler();
+        this.priorityService = priorityService ?? new ProcessPriorityService();
+        this.folderWatchService = folderWatchService;
         Activity = text("Idle");
         try
         {
-            RemoveMetadata = settings.Load() == MetadataPolicy.RemoveNonessential;
+            AppTheme = settings.LoadAppTheme();
+        }
+        catch (Exception exception)
+        {
+            AppTheme = Services.AppTheme.System;
+            ReportError(exception);
+        }
+
+        try
+        {
+            MetadataOptions metadata = settings.LoadMetadataOptions();
+            RemovePngMetadata = metadata.RemovePngMetadata;
+            RemoveJpegMetadata = metadata.RemoveJpegMetadata;
         }
         catch (Exception exception)
         {
@@ -44,6 +65,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             OutputOptions output = settings.LoadOutputOptions();
             SaveAsNewFile = output.SaveAsNewFile;
             FilenameTemplate = output.FilenameTemplate;
+            AutomaticallyRecycleOriginals = output.AutomaticallyRecycleOriginals;
             outputSettingsValid = true;
         }
         catch (Exception exception)
@@ -63,15 +85,40 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             ReportError(exception);
         }
+
+        try
+        {
+            PreferredPriority = settings.LoadProcessPriority();
+        }
+        catch (Exception exception)
+        {
+            PreferredPriority = ProcessPriority.Normal;
+            ReportError(exception);
+        }
+
+        RefreshPriority();
+        LoadWatchedFolders();
+        try
+        {
+            IsWatchOutputNoticeOpen = !settings.LoadWatchOutputNoticeDismissed();
+        }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];
+    public bool CanClearCompleted => !deleting && Submissions.Any(item => item.IsCompleted);
     public bool CanDeleteOriginals => IsAccepting && !pumping && !deleting && GetDeletableOriginals().Count > 0;
     public bool CanRetry => IsAccepting && !pumping && !deleting &&
         Submissions.Any(item => item.IsCompleted && !item.OriginalRecycled);
 
     [ObservableProperty]
-    public partial bool RemoveMetadata { get; set; }
+    public partial bool RemovePngMetadata { get; set; }
+
+    [ObservableProperty]
+    public partial bool RemoveJpegMetadata { get; set; }
 
     [ObservableProperty]
     public partial bool SaveAsNewFile { get; set; }
@@ -80,7 +127,31 @@ public sealed partial class MainPageViewModel : ObservableObject
     public partial string FilenameTemplate { get; set; } = OutputOptions.DefaultTemplate;
 
     [ObservableProperty]
+    public partial bool AutomaticallyRecycleOriginals { get; set; }
+
+    [ObservableProperty]
     public partial OptimizationPreset Preset { get; set; }
+
+    [ObservableProperty]
+    public partial AppTheme AppTheme { get; set; } = AppTheme.System;
+
+    [ObservableProperty]
+    public partial ProcessPriority PreferredPriority { get; set; } = ProcessPriority.Normal;
+
+    [ObservableProperty]
+    public partial ProcessPriority EffectivePriority { get; set; } = ProcessPriority.Normal;
+
+    [ObservableProperty]
+    public partial ProcessPriority SelectedPriority { get; set; } = ProcessPriority.Normal;
+
+    [ObservableProperty]
+    public partial bool PriorityManaged { get; set; }
+
+    [ObservableProperty]
+    public partial string PriorityStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string PriorityWarning { get; set; } = "";
 
     [ObservableProperty]
     public partial bool IsAccepting { get; set; } = true;
@@ -91,11 +162,139 @@ public sealed partial class MainPageViewModel : ObservableObject
     [ObservableProperty]
     public partial string Activity { get; set; } = "";
 
-    public void SaveMetadataPolicy(bool remove)
+    public string RunStatistics
     {
-        MetadataPolicy policy = remove ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve;
-        settings.Save(policy);
-        RemoveMetadata = remove;
+        get
+        {
+            string size = runBytesReduced is > 0 and < 10000
+                ? string.Format(CultureInfo.CurrentCulture, text("RunSizeBelowMinimum"), 0.01m)
+                : (runBytesReduced / 1000000m).ToString("N2", CultureInfo.CurrentCulture);
+            string average = runOptimizations == 0
+                ? text("RunAverageEmpty")
+                : string.Format(CultureInfo.CurrentCulture, text("RunAverageFormat"), runPercentageTotal / runOptimizations);
+            return string.Format(CultureInfo.CurrentCulture, text("RunStatisticsFormat"), size, average);
+        }
+    }
+
+    public void SaveMetadataOptions(bool removePng, bool removeJpeg)
+    {
+        settings.SaveMetadataOptions(new MetadataOptions(removePng, removeJpeg));
+        RemovePngMetadata = removePng;
+        RemoveJpegMetadata = removeJpeg;
+    }
+
+    public void SaveAppTheme(AppTheme theme)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme));
+        }
+
+        settings.SaveAppTheme(theme);
+        AppTheme = theme;
+    }
+
+    public void RefreshPriority()
+    {
+        ProcessPriorityPolicy policy = priorityService.ReadPolicy();
+        if (policy.Kind == ProcessPriorityPolicyKind.Invalid)
+        {
+            policyWarning = text("ProcessPriorityInvalidPolicyWarning");
+        }
+        else if (policy.Kind == ProcessPriorityPolicyKind.ReadFailure)
+        {
+            policyWarning = text("ProcessPriorityReadWarning");
+        }
+        else
+        {
+            policyWarning = "";
+        }
+
+        ProcessPriority requested;
+        if (policy.EnforcedPriority is ProcessPriority enforced)
+        {
+            PriorityManaged = true;
+            requested = enforced;
+            SelectedPriority = enforced;
+            PriorityStatus = text("ProcessPriorityManaged");
+        }
+        else
+        {
+            PriorityManaged = false;
+            requested = PreferredPriority;
+            SelectedPriority = PreferredPriority;
+            PriorityStatus = "";
+        }
+
+        ProcessPriorityApplicationResult result = priorityService.ApplyAndRead(requested);
+        EffectivePriority = result.EffectivePriority;
+        if (result.Failure is null)
+        {
+            applicationWarning = "";
+        }
+        else
+        {
+            string effectiveName = text(result.EffectivePriority == ProcessPriority.Low
+                ? "EffectivePriorityLow"
+                : "EffectivePriorityNormal");
+            applicationWarning = string.Format(CultureInfo.CurrentCulture,
+                text("ProcessPriorityApplicationWarning"), effectiveName);
+            Trace.TraceError("Process priority application failed. Effective priority: {0}. {1}",
+                effectiveName, result.Failure);
+        }
+
+        UpdatePriorityWarning();
+    }
+
+    public void SaveProcessPriority(ProcessPriority priority)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        RefreshPriority();
+        if (PriorityManaged)
+        {
+            return;
+        }
+
+        settings.SaveProcessPriority(priority);
+        PreferredPriority = priority;
+        ProcessPriorityApplicationResult result = priorityService.ApplyAndRead(priority);
+        EffectivePriority = result.EffectivePriority;
+        if (result.Failure is null)
+        {
+            applicationWarning = "";
+        }
+        else
+        {
+            string effectiveName = text(result.EffectivePriority == ProcessPriority.Low
+                ? "EffectivePriorityLow"
+                : "EffectivePriorityNormal");
+            applicationWarning = string.Format(CultureInfo.CurrentCulture,
+                text("ProcessPriorityApplicationWarning"), effectiveName);
+            Trace.TraceError("Process priority application failed. Effective priority: {0}. {1}",
+                effectiveName, result.Failure);
+        }
+        UpdatePriorityWarning();
+    }
+
+    private void UpdatePriorityWarning()
+    {
+        PriorityWarning = string.Join(Environment.NewLine,
+            new[] { policyWarning, applicationWarning }.Where(value => !string.IsNullOrEmpty(value)));
+    }
+
+    private MetadataPolicy MetadataPolicyForPath(string path)
+    {
+        string extension = System.IO.Path.GetExtension(path);
+        bool remove = extension.Equals(".png", StringComparison.OrdinalIgnoreCase) || extension.Equals(".apng", StringComparison.OrdinalIgnoreCase)
+            ? RemovePngMetadata :
+            extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".mpo", StringComparison.OrdinalIgnoreCase)
+                ? RemoveJpegMetadata : false;
+        return remove ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve;
     }
 
     public bool RequiresLossyConfirmation(OptimizationPreset preset, bool saveAsNewFile) =>
@@ -125,9 +324,15 @@ public sealed partial class MainPageViewModel : ObservableObject
             throw new InvalidOperationException(text("LossyConfirmationRequired"));
         }
 
-        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template));
+        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template, AutomaticallyRecycleOriginals));
         SaveAsNewFile = saveAsNewFile;
         FilenameTemplate = template;
+    }
+
+    public void SaveAutomaticallyRecycleOriginals(bool enabled)
+    {
+        settings.SaveOutputOptions(new OutputOptions(SaveAsNewFile, FilenameTemplate, enabled));
+        AutomaticallyRecycleOriginals = enabled;
     }
 
     // Called on the UI thread; each submission captures its own policy before work starts.
@@ -149,9 +354,8 @@ public sealed partial class MainPageViewModel : ObservableObject
                     continue;
                 }
 
-                Submission submission = new(path,
-                    RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve, text,
-                    new OutputOptions(SaveAsNewFile, FilenameTemplate), Preset);
+                Submission submission = new(path, MetadataPolicyForPath(path), text,
+                    new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals), Preset);
                 Submissions.Add(submission);
                 pending.Enqueue(submission);
             }
@@ -161,10 +365,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             }
         }
 
-        if (!pumping)
-        {
-            worker = PumpAsync();
-        }
+        StartPumpIfIdle();
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
@@ -176,17 +377,19 @@ public sealed partial class MainPageViewModel : ObservableObject
             return;
         }
 
-        foreach (Submission submission in Submissions.Where(item => item.IsCompleted && !item.OriginalRecycled))
+        foreach (Submission submission in Submissions.Where(item => item.IsCompleted && !item.OriginalRecycled)
+            .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()))
         {
             submission.PrepareForRetry(
-                RemoveMetadata ? MetadataPolicy.RemoveNonessential : MetadataPolicy.Preserve,
-                new OutputOptions(SaveAsNewFile, FilenameTemplate),
+                MetadataPolicyForPath(submission.Path),
+                new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals),
                 Preset,
                 text);
             pending.Enqueue(submission);
         }
 
         worker = PumpAsync();
+        OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
@@ -200,9 +403,13 @@ public sealed partial class MainPageViewModel : ObservableObject
 
         foreach (Submission submission in Submissions.Where(item => item.IsCompleted).ToArray())
         {
-            submitted.Remove(submission.Path);
             Submissions.Remove(submission);
+            if (!Submissions.Any(item => string.Equals(item.Path, submission.Path, StringComparison.OrdinalIgnoreCase)))
+            {
+                submitted.Remove(submission.Path);
+            }
         }
+        OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
     }
@@ -212,9 +419,14 @@ public sealed partial class MainPageViewModel : ObservableObject
         IsAccepting = false;
         Activity = text("Closing");
         cancellation.Cancel();
+        Task stopWatching = folderWatchService?.StopAsync() ?? Task.CompletedTask;
+        if (!pumping && pending.Count > 0)
+        {
+            worker = PumpAsync();
+        }
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
-        await Task.WhenAll(worker, recycling);
+        await Task.WhenAll(worker, recycling, stopWatching);
     }
 
     public Task WhenIdleAsync() => worker;
@@ -243,6 +455,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         }
 
         deleting = true;
+        OnPropertyChanged(nameof(CanClearCompleted));
         OnPropertyChanged(nameof(CanRetry));
         OnPropertyChanged(nameof(CanDeleteOriginals));
         recycling = RecycleAsync(requested);
@@ -260,31 +473,38 @@ public sealed partial class MainPageViewModel : ObservableObject
                     break;
                 }
 
-                try
-                {
-                    await recycler.RecycleAsync(item.Path, item.OutputPath!, item.RecycleEvidence!);
-                    item.OriginalRecycled = true;
-                    string message = item.Preset != OptimizationPreset.Lossless
-                        ? item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledLossyRemoval" : "OriginalRecycledLossy"
-                        : item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledRemoval" : "OriginalRecycled";
-                    string detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
-                    item.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"), text("PresetResult" + item.Preset), detail);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                                   OperationCanceledException or System.ComponentModel.Win32Exception or
-                                                   System.Runtime.InteropServices.COMException or ArgumentException or
-                                                   NotSupportedException or System.Security.SecurityException)
-                {
-                    item.Detail += " " + string.Format(CultureInfo.CurrentCulture, text("RecycleFailed"), exception.Message);
-                    Error = text("RecycleSomeFailed");
-                }
+                await RecycleItemAsync(item);
             }
         }
         finally
         {
             deleting = false;
+            OnPropertyChanged(nameof(CanClearCompleted));
             OnPropertyChanged(nameof(CanRetry));
             OnPropertyChanged(nameof(CanDeleteOriginals));
+            StartPumpIfIdle();
+        }
+    }
+
+    private async Task RecycleItemAsync(Submission item)
+    {
+        try
+        {
+            await recycler.RecycleAsync(item.Path, item.OutputPath!, item.RecycleEvidence!);
+            item.OriginalRecycled = true;
+            string message = item.Preset != OptimizationPreset.Lossless
+                ? item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledLossyRemoval" : "OriginalRecycledLossy"
+                : item.MetadataPolicy == MetadataPolicy.RemoveNonessential ? "OriginalRecycledRemoval" : "OriginalRecycled";
+            string detail = string.Format(CultureInfo.CurrentCulture, text(message), System.IO.Path.GetFileName(item.OutputPath));
+            item.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"), text("PresetResult" + item.Preset), detail);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           OperationCanceledException or System.ComponentModel.Win32Exception or
+                                           System.Runtime.InteropServices.COMException or ArgumentException or
+                                           NotSupportedException or System.Security.SecurityException)
+        {
+            item.Detail += " " + string.Format(CultureInfo.CurrentCulture, text("RecycleFailed"), exception.Message);
+            Error = text("RecycleSomeFailed");
         }
     }
 
@@ -299,22 +519,60 @@ public sealed partial class MainPageViewModel : ObservableObject
         pumping = true;
         try
         {
+            RefreshPriority();
             while (pending.TryDequeue(out Submission? submission))
             {
+                if (submission.IsCompleted)
+                {
+                    FinishWatchSubmission(submission);
+                    continue;
+                }
                 if (cancellation.IsCancellationRequested)
                 {
-                    submission.Status = text("Cancelled");
-                    submission.Detail = text("CancelledDetail");
-                    submission.IsCompleted = true;
+                    MarkCancelled(submission, "CancelledDetail");
+                    FinishWatchSubmission(submission);
                     continue;
                 }
 
-                submission.Status = text("Processing");
-                Activity = string.Format(CultureInfo.CurrentCulture, text("ProcessingFormat"), submission.Name);
                 OptimizationResult result;
                 try
                 {
-                    result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions, submission.Preset);
+                    bool ready = true;
+                    if (submission.WatchArrival is WatchArrival arrival)
+                    {
+                        submission.Status = text("WatchWaitingForFile");
+                        Activity = string.Format(CultureInfo.CurrentCulture, text("WatchWaitingFormat"), submission.Name);
+                        ready = await arrival.Readiness;
+                        if (arrival.Token.IsCancellationRequested || submission.IsCompleted)
+                        {
+                            MarkCancelled(submission, "WatchPendingCancelled");
+                            FinishWatchSubmission(submission);
+                            continue;
+                        }
+                        if (folderWatchService!.IsGenerated(submission.Path))
+                        {
+                            submission.IsCompleted = true;
+                            Submissions.Remove(submission);
+                            if (!Submissions.Any(item => string.Equals(item.Path, submission.Path, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                submitted.Remove(submission.Path);
+                            }
+                            FinishWatchSubmission(submission);
+                            continue;
+                        }
+                    }
+                    if (ready)
+                    {
+                        submission.IsProcessing = true;
+                        submission.Status = text("Processing");
+                        Activity = string.Format(CultureInfo.CurrentCulture, text("ProcessingFormat"), submission.Name);
+                        UpdateWatchCounts();
+                        result = await optimizer.OptimizeAsync(submission.Path, submission.MetadataPolicy, cancellation.Token, submission.OutputOptions, submission.Preset);
+                    }
+                    else
+                    {
+                        result = new(OptimizationStatus.Failed, 0, 0, text("WatchReadinessTimeout"));
+                    }
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
@@ -336,7 +594,34 @@ public sealed partial class MainPageViewModel : ObservableObject
                 long savings = Math.Max(0, result.OriginalBytes - result.ResultBytes);
                 double percentage = result.OriginalBytes > 0 ? 100.0 * savings / result.OriginalBytes : 0;
                 submission.Savings = string.Format(CultureInfo.CurrentCulture, text("SavingsFormat"), savings, percentage);
+                if (result.Status == OptimizationStatus.Optimized)
+                {
+                    runBytesReduced += savings;
+                    runPercentageTotal += percentage;
+                    runOptimizations++;
+                    OnPropertyChanged(nameof(RunStatistics));
+                }
+                if (IsAccepting && submission.OutputOptions.SaveAsNewFile &&
+                    submission.OutputOptions.AutomaticallyRecycleOriginals && result.Status == OptimizationStatus.Optimized)
+                {
+                    if (submission.OutputPath is null || submission.RecycleEvidence is null)
+                    {
+                        submission.Detail += " " + text("RecycleEvidenceMissing");
+                        Error = text("RecycleSomeFailed");
+                    }
+                    else if (Submissions.Any(item => string.Equals(item.OutputPath, submission.Path, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        submission.Detail += " " + text("RecycleOutputProtected");
+                        Error = text("RecycleSomeFailed");
+                    }
+                    else
+                    {
+                        await RecycleItemAsync(submission);
+                    }
+                }
                 submission.IsCompleted = true;
+                FinishWatchSubmission(submission);
+                OnPropertyChanged(nameof(CanClearCompleted));
             }
         }
         finally

@@ -6,31 +6,134 @@ namespace ImageOptimizer.Services;
 
 public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
 {
-    public MetadataPolicy Load()
+    public bool LoadWatchOutputNoticeDismissed() => Read().WatchOutputNoticeDismissed ?? false;
+
+    public void SaveWatchOutputNoticeDismissed(bool dismissed)
     {
-        string? value = Read().MetadataPolicy;
+        FileSettings settings = Read();
+        settings.WatchOutputNoticeDismissed = dismissed;
+        Write(settings);
+    }
+
+    public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders()
+    {
+        return ValidateWatchedFolders(Read().WatchedFolders, text);
+    }
+
+    public void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> folders)
+    {
+        List<FileWatchedFolder> values = folders.Select(folder => new FileWatchedFolder
+        {
+            Path = folder.Path, IsEnabled = folder.IsEnabled
+        }).ToList();
+        ValidateWatchedFolders(values, text);
+        FileSettings settings = Read();
+        settings.WatchedFolders = values;
+        Write(settings);
+    }
+
+    internal static IReadOnlyList<WatchedFolderSettings> ValidateWatchedFolders(
+        List<FileWatchedFolder>? values, Func<string, string> text)
+    {
+        if (values is null)
+        {
+            return [];
+        }
+
+        List<WatchedFolderSettings> result = [];
+        HashSet<string> paths = new(StringComparer.OrdinalIgnoreCase);
+        foreach (FileWatchedFolder value in values)
+        {
+            if (value is null || string.IsNullOrWhiteSpace(value.Path) ||
+                !Path.IsPathFullyQualified(value.Path) || value.IsEnabled is not bool enabled)
+            {
+                throw new InvalidDataException(text("InvalidWatchedFolders"));
+            }
+
+            string folderPath;
+            try
+            {
+                folderPath = FolderWatchService.NormalizePath(value.Path);
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                throw new InvalidDataException(text("InvalidWatchedFolders"), exception);
+            }
+
+            if (!paths.Add(folderPath))
+            {
+                throw new InvalidDataException(text("InvalidWatchedFolders"));
+            }
+            result.Add(new(folderPath, enabled));
+        }
+        return result;
+    }
+
+    public AppTheme LoadAppTheme()
+    {
+        string? value = Read().AppTheme;
         if (value is null)
         {
-            return MetadataPolicy.Preserve;
+            return AppTheme.System;
+        }
+
+        if (Enum.TryParse(value, out AppTheme theme) && Enum.IsDefined(theme))
+        {
+            return theme;
+        }
+
+        throw new InvalidDataException(text("InvalidTheme"));
+    }
+
+    public void SaveAppTheme(AppTheme theme)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme));
+        }
+
+        FileSettings settings = Read();
+        settings.AppTheme = theme.ToString();
+        Write(settings);
+    }
+
+    public MetadataOptions LoadMetadataOptions()
+    {
+        FileSettings settings = Read();
+        if (settings.MetadataOptions is not null)
+        {
+            if (settings.MetadataOptions.RemovePngMetadata is bool png &&
+                settings.MetadataOptions.RemoveJpegMetadata is bool jpeg)
+            {
+                return new MetadataOptions(png, jpeg);
+            }
+
+            throw new InvalidDataException(text("InvalidSettings"));
+        }
+
+        string? value = settings.MetadataPolicy;
+        if (value is null)
+        {
+            return MetadataOptions.Default;
         }
 
         if (Enum.TryParse(value, out MetadataPolicy policy) && Enum.IsDefined(policy))
         {
-            return policy;
+            bool remove = policy == MetadataPolicy.RemoveNonessential;
+            return new MetadataOptions(remove, remove);
         }
 
         throw new InvalidDataException(text("InvalidSettings"));
     }
 
-    public void Save(MetadataPolicy policy)
+    public void SaveMetadataOptions(MetadataOptions options)
     {
-        if (!Enum.IsDefined(policy))
-        {
-            throw new ArgumentOutOfRangeException(nameof(policy));
-        }
-
         FileSettings settings = Read();
-        settings.MetadataPolicy = policy.ToString();
+        settings.MetadataOptions = new FileMetadataOptions
+        {
+            RemovePngMetadata = options.RemovePngMetadata,
+            RemoveJpegMetadata = options.RemoveJpegMetadata
+        };
         Write(settings);
     }
 
@@ -72,7 +175,7 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
         if (value.SaveAsNewFile is bool saveAsNew && OutputOptions.IsValidTemplate(value.FilenameTemplate))
         {
-            return new OutputOptions(saveAsNew, value.FilenameTemplate!);
+            return new OutputOptions(saveAsNew, value.FilenameTemplate!, value.AutomaticallyRecycleOriginals ?? false);
         }
 
         throw new InvalidDataException(text("InvalidOutputSettings"));
@@ -89,7 +192,8 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
         settings.OutputOptions = new FileOutputOptions
         {
             SaveAsNewFile = options.SaveAsNewFile,
-            FilenameTemplate = options.FilenameTemplate
+            FilenameTemplate = options.FilenameTemplate,
+            AutomaticallyRecycleOriginals = options.AutomaticallyRecycleOriginals
         };
         Write(settings);
     }
@@ -128,6 +232,34 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
             X = placement.X, Y = placement.Y, Width = placement.Width,
             Height = placement.Height, Maximized = placement.Maximized
         };
+        Write(settings);
+    }
+
+    public ProcessPriority LoadProcessPriority()
+    {
+        string? value = Read().ProcessPriority;
+        if (value is null)
+        {
+            return ProcessPriority.Normal;
+        }
+
+        if (Enum.TryParse(value, out ProcessPriority priority) && Enum.IsDefined(priority))
+        {
+            return priority;
+        }
+
+        throw new InvalidDataException(text("InvalidProcessPriority"));
+    }
+
+    public void SaveProcessPriority(ProcessPriority priority)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        FileSettings settings = Read();
+        settings.ProcessPriority = priority.ToString();
         Write(settings);
     }
 
@@ -175,16 +307,34 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
 internal sealed class FileSettings
 {
+    public bool? WatchOutputNoticeDismissed { get; set; }
+    public List<FileWatchedFolder>? WatchedFolders { get; set; }
+    public string? AppTheme { get; set; }
+    public string? ProcessPriority { get; set; }
     public string? MetadataPolicy { get; set; }
+    public FileMetadataOptions? MetadataOptions { get; set; }
     public string? OptimizationPreset { get; set; }
     public FileOutputOptions? OutputOptions { get; set; }
     public FileWindowPlacement? WindowPlacement { get; set; }
+}
+
+internal sealed class FileWatchedFolder
+{
+    public string? Path { get; set; }
+    public bool? IsEnabled { get; set; }
+}
+
+internal sealed class FileMetadataOptions
+{
+    public bool? RemovePngMetadata { get; set; }
+    public bool? RemoveJpegMetadata { get; set; }
 }
 
 internal sealed class FileOutputOptions
 {
     public bool? SaveAsNewFile { get; set; }
     public string? FilenameTemplate { get; set; }
+    public bool? AutomaticallyRecycleOriginals { get; set; }
 }
 
 internal sealed class FileWindowPlacement

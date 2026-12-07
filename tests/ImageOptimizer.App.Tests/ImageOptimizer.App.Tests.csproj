@@ -13,7 +13,10 @@
     <ProjectReference Include="..\..\src\ImageOptimizer.Core\ImageOptimizer.Core.csproj" />
     <Compile Include="..\..\src\ImageOptimizer\ViewModels\*.cs" Link="ViewModels\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\ImageOptimizer\Services\ISettingsStore.cs" Link="Services\ISettingsStore.cs" />
+    <Compile Include="..\..\src\ImageOptimizer\Services\IProcessPriorityService.cs" Link="Services\IProcessPriorityService.cs" />
+    <Compile Include="..\..\src\ImageOptimizer\Services\ProcessPriorityService.cs" Link="Services\ProcessPriorityService.cs" />
     <Compile Include="..\..\src\ImageOptimizer\Services\FileSettingsStore.cs" Link="Services\FileSettingsStore.cs" />
+    <Compile Include="..\..\src\ImageOptimizer\Services\FolderWatchService.cs" Link="Services\FolderWatchService.cs" />
     <Compile Include="..\..\src\ImageOptimizer\Services\WindowPlacement.cs" Link="Services\WindowPlacement.cs" />
     <Compile Include="..\..\src\ImageOptimizer\Services\ActivationFiles.cs" Link="Services\ActivationFiles.cs" />
     <Compile Include="..\..\src\ImageOptimizer.Core\TransactionalFileCommit.cs" Link="TransactionalFileCommit.cs" />

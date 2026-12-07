@@ -1,34 +1,138 @@
 using ImageOptimizer.Core;
+using System.Text.Json;
 using Windows.Storage;
 
 namespace ImageOptimizer.Services;
 
 public sealed class SettingsStore : ISettingsStore
 {
+    private const string AppThemeKey = "AppTheme";
     private const string PolicyKey = "MetadataPolicy";
+    private const string MetadataOptionsKey = "MetadataOptions";
     private const string PresetKey = "OptimizationPreset";
     private const string OutputKey = "OutputOptions";
     private const string WindowPlacementKey = "WindowPlacement";
+    private const string ProcessPriorityKey = "ProcessPriority";
+    private const string WatchedFoldersKey = "WatchedFolders";
+    private const string WatchOutputNoticeDismissedKey = "WatchOutputNoticeDismissed";
 
-    public MetadataPolicy Load()
+    public bool LoadWatchOutputNoticeDismissed()
     {
-        object? value = GetApplicationData().LocalSettings.Values[PolicyKey];
+        object? value = GetApplicationData().LocalSettings.Values[WatchOutputNoticeDismissedKey];
+        return value switch
+        {
+            null => false,
+            bool dismissed => dismissed,
+            _ => throw new InvalidDataException(Strings.Get("InvalidSettings"))
+        };
+    }
+
+    public void SaveWatchOutputNoticeDismissed(bool dismissed) =>
+        GetApplicationData().LocalSettings.Values[WatchOutputNoticeDismissedKey] = dismissed;
+
+    public IReadOnlyList<WatchedFolderSettings> LoadWatchedFolders()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[WatchedFoldersKey];
         if (value is null)
         {
-            return MetadataPolicy.Preserve;
+            return [];
+        }
+        if (value is not string json)
+        {
+            throw new InvalidDataException(Strings.Get("InvalidWatchedFolders"));
+        }
+        try
+        {
+            FileSettings settings = JsonSerializer.Deserialize(json, FileSettingsJsonContext.Default.FileSettings)
+                ?? throw new InvalidDataException(Strings.Get("InvalidWatchedFolders"));
+            return FileSettingsStore.ValidateWatchedFolders(settings.WatchedFolders, Strings.Get);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException(Strings.Get("InvalidWatchedFolders"), exception);
+        }
+    }
+
+    public void SaveWatchedFolders(IReadOnlyList<WatchedFolderSettings> folders)
+    {
+        FileSettings settings = new()
+        {
+            WatchedFolders = folders.Select(folder => new FileWatchedFolder
+            {
+                Path = folder.Path, IsEnabled = folder.IsEnabled
+            }).ToList()
+        };
+        FileSettingsStore.ValidateWatchedFolders(settings.WatchedFolders, Strings.Get);
+        string json = JsonSerializer.Serialize(settings, FileSettingsJsonContext.Default.FileSettings);
+        // Store each complete configuration in one value; never partially update folder toggles.
+        GetApplicationData().LocalSettings.Values[WatchedFoldersKey] = json;
+    }
+
+    public AppTheme LoadAppTheme()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[AppThemeKey];
+        if (value is null)
+        {
+            return AppTheme.System;
+        }
+
+        if (value is string text && Enum.TryParse(text, out AppTheme theme) && Enum.IsDefined(theme))
+        {
+            return theme;
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidTheme"));
+    }
+
+    public void SaveAppTheme(AppTheme theme)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme));
+        }
+
+        GetApplicationData().LocalSettings.Values[AppThemeKey] = theme.ToString();
+    }
+
+    public MetadataOptions LoadMetadataOptions()
+    {
+        var values = GetApplicationData().LocalSettings.Values;
+        object? options = values[MetadataOptionsKey];
+        if (options is not null)
+        {
+            if (options is ApplicationDataCompositeValue composite &&
+                composite.TryGetValue("RemovePngMetadata", out object? png) && png is bool removePng &&
+                composite.TryGetValue("RemoveJpegMetadata", out object? jpeg) && jpeg is bool removeJpeg)
+            {
+                return new MetadataOptions(removePng, removeJpeg);
+            }
+
+            throw new InvalidDataException(Strings.Get("InvalidSettings"));
+        }
+
+        object? value = values[PolicyKey];
+        if (value is null)
+        {
+            return MetadataOptions.Default;
         }
 
         if (value is string text && Enum.TryParse(text, out MetadataPolicy policy) && Enum.IsDefined(policy))
         {
-            return policy;
+            bool remove = policy == MetadataPolicy.RemoveNonessential;
+            return new MetadataOptions(remove, remove);
         }
 
         throw new InvalidDataException(Strings.Get("InvalidSettings"));
     }
 
-    public void Save(MetadataPolicy policy)
+    public void SaveMetadataOptions(MetadataOptions options)
     {
-        GetApplicationData().LocalSettings.Values[PolicyKey] = policy.ToString();
+        ApplicationDataCompositeValue composite = new()
+        {
+            ["RemovePngMetadata"] = options.RemovePngMetadata,
+            ["RemoveJpegMetadata"] = options.RemoveJpegMetadata
+        };
+        GetApplicationData().LocalSettings.Values[MetadataOptionsKey] = composite;
     }
 
     public OptimizationPreset LoadPreset()
@@ -70,7 +174,12 @@ public sealed class SettingsStore : ISettingsStore
             composite["FilenameTemplate"] is string template &&
             OutputOptions.IsValidTemplate(template))
         {
-            return new OutputOptions(saveAsNew, template);
+            object? recycle = composite.ContainsKey("AutomaticallyRecycleOriginals")
+                ? composite["AutomaticallyRecycleOriginals"] : false;
+            if (recycle is bool automaticallyRecycle)
+            {
+                return new OutputOptions(saveAsNew, template, automaticallyRecycle);
+            }
         }
 
         throw new InvalidDataException(Strings.Get("InvalidOutputSettings"));
@@ -86,7 +195,8 @@ public sealed class SettingsStore : ISettingsStore
         ApplicationDataCompositeValue composite = new()
         {
             ["SaveAsNewFile"] = options.SaveAsNewFile,
-            ["FilenameTemplate"] = options.FilenameTemplate
+            ["FilenameTemplate"] = options.FilenameTemplate,
+            ["AutomaticallyRecycleOriginals"] = options.AutomaticallyRecycleOriginals
         };
         GetApplicationData().LocalSettings.Values[OutputKey] = composite;
     }
@@ -130,6 +240,32 @@ public sealed class SettingsStore : ISettingsStore
             ["Maximized"] = placement.Maximized
         };
         GetApplicationData().LocalSettings.Values[WindowPlacementKey] = composite;
+    }
+
+    public ProcessPriority LoadProcessPriority()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[ProcessPriorityKey];
+        if (value is null)
+        {
+            return ProcessPriority.Normal;
+        }
+
+        if (value is string text && Enum.TryParse(text, out ProcessPriority priority) && Enum.IsDefined(priority))
+        {
+            return priority;
+        }
+
+        throw new InvalidDataException(Strings.Get("InvalidProcessPriority"));
+    }
+
+    public void SaveProcessPriority(ProcessPriority priority)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            throw new ArgumentOutOfRangeException(nameof(priority));
+        }
+
+        GetApplicationData().LocalSettings.Values[ProcessPriorityKey] = priority.ToString();
     }
 
     private static ApplicationData GetApplicationData()

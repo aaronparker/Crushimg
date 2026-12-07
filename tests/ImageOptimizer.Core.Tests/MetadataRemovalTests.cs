@@ -23,7 +23,20 @@ public sealed class MetadataRemovalTests
     public void Cleanup() => Directory.Delete(directory, true);
 
     [TestMethod]
-    public async Task PngRemovesOnlyTimestampAndPlainComment()
+    public async Task LossyPresetFallsBackToSmallerMetadataOnlyCandidate()
+    {
+        string path = Path.Combine(directory, "fallback.png");
+        byte[] before = MakePngWithMetadata();
+        byte[] stripped = MetadataRemoval.Remove(before, ImageFormat.Png, out _);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await new ImageOptimizationService().OptimizeAsync(
+            path, MetadataPolicy.RemoveNonessential, CancellationToken.None, preset: OptimizationPreset.HighQuality);
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        CollectionAssert.AreEqual(stripped, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task PngRemovesAncillaryMetadataIncludingColorProfileAndDpi()
     {
         string path = Path.Combine(directory, "image.png");
         byte[] before = MakePngWithMetadata();
@@ -36,17 +49,18 @@ public sealed class MetadataRemovalTests
         Assert.IsFalse(CandidateVerifier.Verify(before, after, ImageFormat.Png, MetadataPolicy.Preserve).Accepted);
         Assert.AreEqual(0, CountPngChunk(after, "tIME"));
         Assert.AreEqual(0, CountPngText(after, "Comment"));
-        Assert.AreEqual(1, CountPngText(after, "Description"));
-        Assert.AreEqual(1, CountPngChunk(after, "iCCP"));
-        Assert.AreEqual(1, CountPngChunk(after, "eXIf"));
-        Assert.AreEqual(CountPngChunk(before, "iTXt"), CountPngChunk(after, "iTXt"));
-        Assert.AreEqual(CountPngChunk(before, "zTXt"), CountPngChunk(after, "zTXt"));
-        Assert.AreEqual(1, CountPngChunk(after, "prIv"));
+        Assert.AreEqual(0, CountPngText(after, "Description"));
+        Assert.AreEqual(0, CountPngChunk(after, "iCCP"));
+        Assert.AreEqual(0, CountPngChunk(after, "pHYs"));
+        Assert.AreEqual(0, CountPngChunk(after, "eXIf"));
+        Assert.AreEqual(0, CountPngChunk(after, "iTXt"));
+        Assert.AreEqual(0, CountPngChunk(after, "zTXt"));
+        Assert.AreEqual(0, CountPngChunk(after, "prIv"));
         Assert.HasCount(1, Directory.GetFiles(directory));
     }
 
     [TestMethod]
-    public async Task JpegRemovesCommentsButPreservesExifAndIcc()
+    public async Task JpegRemovesCommentsExifXmpAndIcc()
     {
         string path = Path.Combine(directory, "image.jpg");
         byte[] before = MakeJpegWithMetadata();
@@ -57,9 +71,9 @@ public sealed class MetadataRemovalTests
         Assert.IsTrue(after.Length < before.Length);
         Assert.IsTrue(CandidateVerifier.Verify(before, after, ImageFormat.Jpeg, MetadataPolicy.RemoveNonessential).Accepted);
         Assert.IsFalse(CandidateVerifier.Verify(before, after, ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
-        Assert.IsTrue(after.AsSpan().IndexOf("Exif\0\0"u8) >= 0);
-        Assert.IsTrue(after.AsSpan().IndexOf("ICC_PROFILE\0"u8) >= 0);
-        Assert.IsTrue(after.AsSpan().IndexOf("http://ns.adobe.com/xap/1.0/\0"u8) >= 0);
+        Assert.IsTrue(after.AsSpan().IndexOf("Exif\0\0"u8) < 0);
+        Assert.IsTrue(after.AsSpan().IndexOf("ICC_PROFILE\0"u8) < 0);
+        Assert.IsTrue(after.AsSpan().IndexOf("http://ns.adobe.com/xap/1.0/\0"u8) < 0);
         Assert.IsTrue(after.AsSpan().IndexOf("unneeded comment"u8) < 0);
         Assert.IsTrue(after.AsSpan().IndexOf("post-scan comment"u8) < 0);
         Assert.HasCount(1, Directory.GetFiles(directory));
@@ -73,16 +87,36 @@ public sealed class MetadataRemovalTests
         Assert.IsTrue(removed >= 2);
         Assert.IsTrue(CandidateVerifier.Verify(original, stripped, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
 
-        byte[] changed = (byte[])stripped.Clone();
-        int description = changed.AsSpan().IndexOf("Description\0keep"u8);
-        Assert.IsTrue(description >= 0);
-        using MemoryStream replacement = new();
-        WriteChunk(replacement, "tEXt", Encoding.ASCII.GetBytes("Description\0Xeep"));
-        replacement.ToArray().CopyTo(changed, description - 8);
-        Assert.IsFalse(CandidateVerifier.Verify(original, changed, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
+        Assert.IsFalse(CandidateVerifier.Verify(original, original, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
+
+        byte[] retained = InsertPngChunk(stripped, "tEXt", Encoding.ASCII.GetBytes("Description\0keep"));
+        Assert.IsFalse(CandidateVerifier.Verify(original, retained, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
 
         byte[] added = InsertPngChunk(stripped, "tEXt", Encoding.ASCII.GetBytes("Comment\0new"));
         Assert.IsFalse(CandidateVerifier.Verify(original, added, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
+    }
+
+    [TestMethod]
+    public void StrippingPngPreservesPaletteTransparency()
+    {
+        using MemoryStream png = new();
+        png.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        WriteChunk(png, "IHDR", [0, 0, 0, 1, 0, 0, 0, 1, 8, 3, 0, 0, 0]);
+        WriteChunk(png, "PLTE", [255, 0, 0]);
+        WriteChunk(png, "tRNS", [0]);
+        WriteChunk(png, "tEXt", "Description\0remove"u8.ToArray());
+        using MemoryStream data = new();
+        using (ZLibStream compressor = new(data, CompressionLevel.Optimal, true))
+        {
+            compressor.Write([0, 0]);
+        }
+
+        WriteChunk(png, "IDAT", data.ToArray());
+        WriteChunk(png, "IEND", []);
+        byte[] before = png.ToArray();
+        byte[] stripped = MetadataRemoval.Remove(before, ImageFormat.Png, out _);
+        Assert.AreEqual(1, CountPngChunk(stripped, "tRNS"));
+        Assert.IsTrue(CandidateVerifier.Verify(before, stripped, ImageFormat.Png, MetadataPolicy.RemoveNonessential).Accepted);
     }
 
     [TestMethod]
@@ -94,7 +128,7 @@ public sealed class MetadataRemovalTests
         byte[] before = File.ReadAllBytes(path);
         OptimizationResult result = await new ImageOptimizationService().OptimizeAsync(path, MetadataPolicy.RemoveNonessential, CancellationToken.None);
         Assert.AreEqual(OptimizationStatus.Unverifiable, result.Status, result.Detail);
-        StringAssert.Contains(result.Detail, "safely removed");
+        StringAssert.Contains(result.Detail, "not supported for WebP");
         CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
     }
 
@@ -109,7 +143,7 @@ public sealed class MetadataRemovalTests
         File.WriteAllBytes(path, before);
         OptimizationResult result = await new ImageOptimizationService().OptimizeAsync(path, MetadataPolicy.RemoveNonessential, CancellationToken.None);
         Assert.AreEqual(OptimizationStatus.Unverifiable, result.Status, result.Detail);
-        StringAssert.Contains(result.Detail, "safely removed");
+        StringAssert.Contains(result.Detail, "No supported metadata");
         CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
     }
 
@@ -133,6 +167,7 @@ public sealed class MetadataRemovalTests
         image.SetProfile(ColorProfiles.AdobeRGB1998);
         byte[] png = image.ToByteArray(MagickFormat.Png);
         png = InsertPngChunk(png, "tIME", [0x07, 0xe9, 1, 2, 3, 4, 5]);
+        png = InsertPngChunk(png, "pHYs", [0, 0, 0x0b, 0x13, 0, 0, 0x0b, 0x13, 1]);
         png = InsertPngChunk(png, "tEXt", Encoding.ASCII.GetBytes("Comment\0remove"));
         png = InsertPngChunk(png, "tEXt", Encoding.ASCII.GetBytes("Description\0keep"));
         using MemoryStream compressedComment = new();

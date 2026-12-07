@@ -6,9 +6,16 @@ internal static class MetadataRemoval
 {
     internal static bool IsRemovablePngChunk(ReadOnlySpan<byte> chunk)
     {
-        return (chunk.Slice(4, 4).SequenceEqual("tIME"u8) && chunk.Length == 19) ||
-               (chunk.Slice(4, 4).SequenceEqual("tEXt"u8) && chunk.Length >= 20 &&
-                chunk.Slice(8, 8).SequenceEqual("Comment\0"u8));
+        ReadOnlySpan<byte> type = chunk.Slice(4, 4);
+        return (type[0] & 0x20) != 0 && !type.SequenceEqual("tRNS"u8);
+    }
+
+    internal static bool IsRemovableJpegSegment(byte marker, ReadOnlySpan<byte> payload)
+    {
+        return marker == 0xfe ||
+            (marker is >= 0xe0 and <= 0xef &&
+             !(marker == 0xe0 && payload.StartsWith("JFIF\0"u8)) &&
+             !(marker == 0xee && payload.StartsWith("Adobe"u8)));
     }
 
     internal static byte[] Remove(byte[] original, ImageFormat format, out int removed)
@@ -75,7 +82,7 @@ internal static class MetadataRemoval
 
                 int length = BinaryPrimitives.ReadUInt16BigEndian(original.AsSpan(position, 2));
                 position += length;
-                if (marker == 0xfe)
+                if (IsRemovableJpegSegment(marker, original.AsSpan(position - length + 2, length - 2)))
                 {
                     output.Write(original.AsSpan(copyFrom, markerStart - copyFrom));
                     copyFrom = position;
@@ -90,4 +97,5 @@ internal static class MetadataRemoval
 
         return output.ToArray();
     }
+
 }

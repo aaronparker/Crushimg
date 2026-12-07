@@ -44,9 +44,12 @@ internal static class CandidateVerifier
                 return Rejected("VerifyStructure");
             }
 
+            byte[] comparisonOriginal = policy == MetadataPolicy.RemoveNonessential
+                ? MetadataRemoval.Remove(original, format, out _)
+                : original;
             if (preset != OptimizationPreset.Lossless &&
-                ((format == ImageFormat.Png && (!PngCandidate.SupportsLossyEncoding(original) ||
-                    (before.HasPngBackground && !SameImageStructure(before.Metadata, after.Metadata)))) ||
+                ((format == ImageFormat.Png && (!PngCandidate.SupportsLossyEncoding(comparisonOriginal) ||
+                    (policy == MetadataPolicy.Preserve && before.HasPngBackground && !SameImageStructure(before.Metadata, after.Metadata)))) ||
                  (format == ImageFormat.Jpeg && (before.JpegPrecision != after.JpegPrecision ||
                     !before.JpegComponents.AsSpan().SequenceEqual(after.JpegComponents)))))
             {
@@ -70,7 +73,7 @@ internal static class CandidateVerifier
                 ImageFormat.WebP => MagickFormat.WebP,
                 _ => throw new ArgumentOutOfRangeException(nameof(format))
             };
-            using MagickImage originalImage = new(original, magickFormat);
+            using MagickImage originalImage = new(comparisonOriginal, magickFormat);
             cancellationToken.ThrowIfCancellationRequested();
             using MagickImage candidateImage = new(candidate, magickFormat);
             cancellationToken.ThrowIfCancellationRequested();
@@ -138,6 +141,12 @@ internal static class CandidateVerifier
             original = original.Where(entry => !entry.ImageStructure).ToList();
             candidate = candidate.Where(entry => !entry.ImageStructure).ToList();
         }
+        if (policy == MetadataPolicy.RemoveNonessential && candidate.Any(entry => entry.Removable))
+        {
+            removed = 0;
+            return false;
+        }
+
         int next = 0;
         removed = 0;
         foreach (MetadataEntry entry in original)
@@ -460,7 +469,7 @@ internal static class CandidateVerifier
                 byte[] metadata = new byte[size + 1];
                 metadata[0] = marker;
                 segment.CopyTo(metadata.AsSpan(1));
-                result.Metadata.Add(new MetadataEntry(metadata, marker == 0xfe));
+                result.Metadata.Add(new MetadataEntry(metadata, MetadataRemoval.IsRemovableJpegSegment(marker, segment[2..])));
             }
             else if (marker is 0xc0 or 0xc1 or 0xc2)
             {
@@ -596,7 +605,8 @@ internal static class CandidateVerifier
                     return false;
                 }
 
-                result.Metadata.Add(new MetadataEntry(data.Slice(offset, total).ToArray(), false));
+                bool removable = type.SequenceEqual("EXIF"u8) || type.SequenceEqual("XMP "u8);
+                result.Metadata.Add(new MetadataEntry(data.Slice(offset, total).ToArray(), removable));
             }
             else
             {

@@ -2,9 +2,13 @@
 
 ![ImageTrim logo](img/appicon/imagetrim48.png)
 
-A single-window, .NET 10 / WinUI 3 utility for image optimization with Magick.NET. Optimization is strictly lossless by default; optional lossy presets trade image fidelity for potentially smaller files. Drop PNG, JPEG or WebP files, choose **Open files**, use File Explorer's **Open with > Image Trim**, or select one or more files and choose **Optimize with Image Trim** from the Windows 11 context menu. Processing starts immediately and never changes the default image viewer. After installing or updating the app, restart File Explorer or sign out and back in if the menu entry is missing.
+Image Trim is a single-window, .NET 10 / WinUI 3 utility for lossless image optimization with Magick.NET. Optional lossy presets trade image fidelity for potentially smaller files.
+
+Drop PNG/APNG, JPEG/MPO or WebP files into the app, choose **Open files**, use File Explorer's **Open with > Image Trim**, or select files and choose **Optimize with Image Trim** from the Windows 11 context menu. Processing starts immediately.
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
+
+The bottom activity line also shows the current run's total size reduction and average reduction per successful optimization when space permits. Repeated optimizations and saved copies each count; copies do not necessarily free disk space. Clearing results does not reset these statistics, but closing the app does.
 
 Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the resulting image in its default viewer or show it selected in File Explorer.
 
@@ -21,21 +25,56 @@ Windows 11 x64 development execution, a native ARM64 packaged development launch
 
 ## Behavior
 
-The Images, Settings and About views share one window. Settings preserve metadata by default; optional removal is selective, never a blanket strip. Optionally save a verified, smaller image as a new file beside the original instead of replacing it. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, which is retained automatically. Existing output names are never overwritten; a number is added instead. The saved settings are captured when each file is submitted, so changing them does not affect queued or active work. Results are not persisted.
+The Images, Watch, Settings and About views share one window.
 
 ![Image Trim main window](img/imagetrim-settings.png)
 
-**Optimization level** defaults to Lossless. High quality and Smaller files are lossy: respectively, JPEG and WebP use quality 90 or 75, while PNG is quantized to at most 256 or 128 colors. PNG color reduction can visibly affect gradients and text; re-encoding an already lossy image can degrade it further. Quality settings do not guarantee visual fidelity or a smaller result. Alpha samples and required metadata must still be preserved or the image is skipped. Some PNG structures cannot be safely quantized and are skipped.
+**Optimization level** defaults to Lossless. The **High quality** and **Smaller files** presets are lossy:
 
-Lossy replacement permanently changes the original without a backup. The app asks for confirmation before enabling the combination of lossy optimization and replacement, and remembers the confirmed setting. Select saving as a new file to retain the original.
+- JPEG and WebP use quality 90 and 75, respectively.
+- PNG is quantized to at most 256 or 128 colors.
 
-After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths; changed originals or optimized files are skipped. Windows recycling is path-based, so another process can still replace an original after the check. If Windows warns that an item cannot be recycled, cancel the operation.
+PNG color reduction can visibly affect gradients and text. Re-encoding an already lossy image can degrade it further. Quality settings do not guarantee visual fidelity or a smaller result. Alpha samples and required metadata must still be preserved or the image is skipped. Some PNG structures cannot be safely quantized and are skipped.
 
-The dismissible message banner appears on Images and Settings. Switching tabs keeps the current message, and new errors can reopen the banner after dismissal.
+Lossy replacement permanently changes the original without a backup. The app asks for confirmation before enabling the combination of lossy optimization and replacement, and remembers the confirmed setting. Saving as a new file retains the original unless automatic recycling is enabled.
 
-Selective removal currently handles JPEG comments and PNG modification times/plain `Comment` text only. Other metadata is retained. WebP removal, files with no eligible records, animation, unfamiliar unsafe structures, and inputs above 32 MiB or 40 million pixels are left unchanged with an explanation. Large images can require substantial memory during optimization and verification.
+By default, settings preserve metadata. PNG and JPEG metadata stripping are configured independently and can change colors or orientation. When upgrading from the previous shared setting, the app migrates that setting to both PNG and JPEG options. WebP metadata is always preserved.
 
-Duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before resubmitting its file. Folders are not traversed. Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
+To save a verified, smaller image beside the original instead of replacing it, enable new-file output. The filename template defaults to `{name}-optimized`: `{name}` is the original name without its extension, and the extension is retained automatically. Existing output names are never overwritten; a number is added instead.
+
+The saved settings are captured when each file is submitted, so changing settings does not affect queued or active work. Results are not persisted.
+
+After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths. Alternatively, enable **Automatically move originals to the Recycle Bin** in Output settings. Changed originals or optimized files are skipped.
+
+### Watch
+
+**Watch** automatically optimizes new images added directly to selected folders while Image Trim is open. Add a folder with the folder picker; it starts enabled, and its path and toggle choice are saved across restarts. Right-click a folder (or select it and press Shift+F10) to open it in File Explorer. Remove only removes the watch entry, never the folder or its files. Accessible local, removable-drive and network folders can be selected, subject to the optimizer's existing filesystem safety requirements.
+
+Existing images, subfolders, edits, overwrites and images missed while monitoring is off are not processed. New copies, moves and completed temporary-file renames are eligible; generated Image Trim outputs are excluded to prevent loops. A file must become readable and stop changing for two seconds, within a two-minute readiness window, before optimization begins. A stalled arrival gets an explanatory failed result that can be retried from Images.
+
+![Image Trim main window](img/imagetrim-watch.png)
+
+Automatic work shares the sequential queue with manual submissions and captures current settings on submission, **including replacement or recycling of originals when configured**. Watch shows each folder's monitoring status and queued/processing counts; detailed session results appear in Images. Disabling or removing a folder discards its pending automatic work but lets an already-running optimization finish. Unavailable folders remain listed and enabled and recover automatically. Monitoring gaps are reported visibly, and recovery starts fresh without catching up missed images.
+
+### File Types
+
+PNG/APNG stripping removes supported ancillary metadata including color profiles, DPI, text, EXIF and XMP, while retaining transparency and animation structure.
+
+JPEG stripping removes supported comments and application metadata including EXIF, GPS, XMP and ICC profiles, while retaining markers needed for decoding, multi-image relationships and auxiliary-image interpretation. Secondary JPEG images and their embedded metadata remain unchanged: stripping does not promise complete removal of personal metadata from a multi-image file. Stripping can change colors, orientation and other display properties.
+
+Upgrades migrate a previously enabled shared metadata-removal setting to both the PNG/APNG and JPEG options.
+
+Supported APNG and animated WebP files retain all frames, timing, looping, blend/disposal controls and any separate APNG still-image fallback. MPF JPEG/MPO containers retain their image relationships and secondary images byte-for-byte; only the primary JPEG is optimized, including under lossy presets. These paths use the bundled codecs without an external FFmpeg installation. Unsupported or unverifiable variants remain unchanged rather than being flattened to a single image.
+
+Files with no eligible records when stripping is enabled, unfamiliar unsafe structures, and inputs above 32 MiB or 40 million pixels per image are left unchanged with an explanation. Multi-frame/multi-image files also have a 40-million-pixel aggregate budget across all frames and images, including fallback and secondary images. This conservative budget can exclude long or high-resolution animations; large images can still require substantial memory during optimization and verification.
+
+Manually submitted duplicate paths are ignored while present in the list. **Clear completed** removes only finished results; queued and active entries stay visible. Clear a result before manually resubmitting its file.
+
+Watch can accept a genuinely new image at a previously deleted path, but does not duplicate queued or active work. Folder traversal is not recursive.
+
+Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
+
+### Appearance
 
 Appearance follows Windows light/dark/contrast settings. The window uses Mica with a transparent navigation content background when supported and the system background in high contrast or when Mica is unavailable.
 
@@ -58,7 +97,7 @@ winapp run .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --devtools off 
 
 Run the shell icon check with a DLL matching the architecture of the PowerShell process.
 
-Use the returned process ID and AUMID for the local UI checks, on an unlocked test desktop:
+The `winapp run` command returns a process ID and AUMID for local UI checks. Run the following on an unlocked test desktop:
 
 ```powershell
 .\scripts\Test-Ui.ps1 -AppPid <ProcessId> -Aumid '<AUMID>' -ArtifactDirectory .\artifacts\ui
@@ -88,7 +127,11 @@ Create a self-contained, unsigned two-architecture bundle:
 winapp package .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --arch arm64 --no-sign --output .\artifacts\ImageOptimizer.msixbundle
 ```
 
-**Unsigned artifacts cannot be installed normally.** For local development, create a development-only certificate that matches the manifest publisher, then explicitly approve trusting it on the intended test machine:
+**Unsigned artifacts cannot be installed normally.** For local development:
+
+1. Create a development-only certificate that matches the manifest publisher.
+2. Explicitly approve trusting the certificate on the intended test machine. Administrator approval changes the machine trust store.
+3. Package and install the development bundle.
 
 ```powershell
 winapp cert generate --manifest .\src\ImageOptimizer\Package.appxmanifest --output .\artifacts\devcert.pfx

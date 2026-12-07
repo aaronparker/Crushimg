@@ -32,7 +32,7 @@ public sealed record OptimizationResult(
     string? OutputPath = null,
     RecycleEvidence? RecycleEvidence = null);
 
-public sealed record OutputOptions(bool SaveAsNewFile, string FilenameTemplate)
+public sealed record OutputOptions(bool SaveAsNewFile, string FilenameTemplate, bool AutomaticallyRecycleOriginals = false)
 {
     public const string DefaultTemplate = "{name}-optimized";
     public static OutputOptions Default { get; } = new(false, DefaultTemplate);

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using ImageOptimizer.Core;
+using ImageOptimizer.Services;
 
 namespace ImageOptimizer.ViewModels;
 
@@ -19,8 +20,8 @@ public sealed partial class Submission : ObservableObject
     public string Name => System.IO.Path.GetFileName(Path);
     public string IconPath => System.IO.Path.GetExtension(Path).ToLowerInvariant() switch
     {
-        ".png" => "ms-appx:///Assets/png.png",
-        ".jpg" or ".jpeg" => "ms-appx:///Assets/jpeg.png",
+        ".png" or ".apng" => "ms-appx:///Assets/png.png",
+        ".jpg" or ".jpeg" or ".mpo" => "ms-appx:///Assets/jpeg.png",
         _ => "ms-appx:///Assets/image.png"
     };
     public MetadataPolicy MetadataPolicy { get; private set; }
@@ -29,6 +30,9 @@ public sealed partial class Submission : ObservableObject
     public string ResultPath => OutputPath ?? Path;
     public RecycleEvidence? RecycleEvidence { get; set; }
     public bool OriginalRecycled { get; set; }
+    internal WatchArrival? WatchArrival { get; set; }
+    internal string? WatchFolderPath { get; set; }
+    internal bool IsProcessing { get; set; }
 
     public void PrepareForRetry(MetadataPolicy metadataPolicy, OutputOptions outputOptions,
         OptimizationPreset preset, Func<string, string> text)
@@ -44,6 +48,8 @@ public sealed partial class Submission : ObservableObject
         OutputPath = null;
         RecycleEvidence = null;
         IsCompleted = false;
+        WatchFolderPath = null;
+        IsProcessing = false;
     }
 
     [ObservableProperty]

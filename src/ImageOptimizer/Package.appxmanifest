@@ -16,7 +16,7 @@
   <Identity
     Name="ImageOptimizer.Desktop"
     Publisher="CN=ImageOptimizer.Development"
-    Version="1.0.0.0" />
+    Version="1.0.1.0" />
 
   <mp:PhoneIdentity PhoneProductId="EF91867F-A56D-448F-AF28-A237A3834627" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -71,8 +71,10 @@
             <uap:Logo>Assets\OpenWithLogo.png</uap:Logo>
             <uap:SupportedFileTypes>
               <uap:FileType>.png</uap:FileType>
+              <uap:FileType>.apng</uap:FileType>
               <uap:FileType>.jpg</uap:FileType>
               <uap:FileType>.jpeg</uap:FileType>
+              <uap:FileType>.mpo</uap:FileType>
               <uap:FileType>.webp</uap:FileType>
             </uap:SupportedFileTypes>
             <uap2:SupportedVerbs>

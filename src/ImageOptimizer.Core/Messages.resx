@@ -9,9 +9,9 @@
   <data name="VerifyAlpha" xml:space="preserve"><value>Transparency changed; the original was not changed.</value></data>
   <data name="VerifiedLossy" xml:space="preserve"><value>The lossy candidate passed structure and metadata verification; pixel values may have changed.</value></data>
   <data name="OptimizedLossy" xml:space="preserve"><value>The verified lossy candidate replaced the original atomically; pixel colors may have changed.</value></data>
-  <data name="OptimizedLossyRemoval" xml:space="preserve"><value>The verified lossy candidate replaced the original atomically; pixel colors may have changed. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
+  <data name="OptimizedLossyRemoval" xml:space="preserve"><value>The verified lossy candidate replaced the original atomically. Metadata was stripped; colors or orientation may change.</value></data>
   <data name="SavedNewLossy" xml:space="preserve"><value>Saved lossy image as {0}; the original was not changed.</value></data>
-  <data name="SavedNewLossyRemoval" xml:space="preserve"><value>Saved lossy image as {0}; the original was not changed. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
+  <data name="SavedNewLossyRemoval" xml:space="preserve"><value>Saved lossy image as {0}; the original was not changed. Metadata was stripped; colors or orientation may change.</value></data>
   <data name="NotSmallerLossy" xml:space="preserve"><value>The lossy candidate is not smaller; the original was not changed.</value></data>
   <data name="Extension" xml:space="preserve"><value>The file extension is not supported.</value></data>
   <data name="FileType" xml:space="preserve"><value>Directories, reparse points, and read-only files are not supported.</value></data>
@@ -28,16 +28,17 @@
   <data name="VerifyPixels" xml:space="preserve"><value>Decoded pixel samples changed.</value></data>
   <data name="Verified" xml:space="preserve"><value>The candidate passed lossless verification.</value></data>
   <data name="Optimized" xml:space="preserve"><value>The verified lossless candidate was committed atomically.</value></data>
-  <data name="OptimizedRemoval" xml:space="preserve"><value>The verified candidate was committed atomically. Only JPEG comments or PNG timestamps and plain Comment text were removed; all other metadata was retained.</value></data>
+  <data name="OptimizedRemoval" xml:space="preserve"><value>The verified candidate was committed atomically. Metadata was stripped; colors or orientation may change.</value></data>
   <data name="SavedNew" xml:space="preserve"><value>Saved verified lossless image as {0}; the original was not changed.</value></data>
-  <data name="SavedNewRemoval" xml:space="preserve"><value>Saved verified image as {0}; the original was not changed. Only JPEG comments or PNG timestamps and plain Comment text were removed.</value></data>
+  <data name="SavedNewRemoval" xml:space="preserve"><value>Saved verified image as {0}; the original was not changed. Metadata was stripped; colors or orientation may change.</value></data>
   <data name="RecycleSamePath" xml:space="preserve"><value>The original and optimized file have the same path.</value></data>
   <data name="RecycleOutputChanged" xml:space="preserve"><value>The optimized file has changed since it was saved.</value></data>
   <data name="RecycleOriginalChanged" xml:space="preserve"><value>The original has changed since it was optimized.</value></data>
   <data name="RecycleCancelled" xml:space="preserve"><value>Moving the original to the Recycle Bin was cancelled.</value></data>
   <data name="InvalidTemplate" xml:space="preserve"><value>The filename template must contain {name} once and use valid filename characters.</value></data>
   <data name="OutputNamesExhausted" xml:space="preserve"><value>No available output filename could be found.</value></data>
-  <data name="RemovalUnavailable" xml:space="preserve"><value>No metadata can be safely removed under this policy; the original was not changed.</value></data>
+  <data name="RemovalUnavailable" xml:space="preserve"><value>No supported metadata was found to remove; the original was not changed.</value></data>
+  <data name="WebPRemovalUnsupported" xml:space="preserve"><value>Metadata stripping is not supported for WebP; the original was not changed.</value></data>
   <data name="Changed" xml:space="preserve"><value>The original changed before the atomic commit; it was not modified.</value></data>
   <data name="CloudReplaceUnavailable" xml:space="preserve"><value>Cloud-synced files, such as OneDrive files, cannot be replaced in place. The original was not changed. Enable "Save optimized images as new files" in Settings and try again.</value></data>
   <data name="TransactionUnavailable" xml:space="preserve"><value>Atomic transaction unavailable; the original was not changed: {0} For files in OneDrive-synchronized folders, enable "Save optimized images as new files" in Settings and try again.</value></data>

@@ -18,6 +18,7 @@ public sealed partial class MainPage : Page
     private bool updatingToggle;
     private bool pickerOpen;
     private bool confirmationOpen;
+    private bool updatingWatchToggle;
 
     public MainPageViewModel ViewModel { get; }
 
@@ -26,10 +27,22 @@ public sealed partial class MainPage : Page
         ViewModel = viewModel;
         InitializeComponent();
         Navigation.SelectedItem = FilesNavigation;
+        Loaded += OnLoaded;
     }
 
     public static bool HasText(string value) => !string.IsNullOrEmpty(value);
+    public static Visibility TextVisibility(string value) => HasText(value) ? Visibility.Visible : Visibility.Collapsed;
+    public static Visibility BooleanVisibility(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static int PresetIndex(OptimizationPreset preset) => (int)preset;
+    public static int ProcessPriorityIndex(ProcessPriority priority) => (int)priority;
+    public static bool Not(bool value) => !value;
+    public static int AppThemeIndex(AppTheme theme) => theme switch
+    {
+        AppTheme.Light => 0,
+        AppTheme.Dark => 1,
+        AppTheme.System => 2,
+        _ => 2
+    };
     public static Visibility EmptyVisibility(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public void Submit(IEnumerable<string> paths)
@@ -40,13 +53,100 @@ public sealed partial class MainPage : Page
 
     private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (FilesPanel is null || SettingsPanel is null)
+        if (FilesPanel is null || SettingsPanel is null || WatchPanel is null)
         {
             return;
         }
 
-        FilesPanel.Visibility = args.IsSettingsSelected ? Visibility.Collapsed : Visibility.Visible;
+        bool watching = ReferenceEquals(args.SelectedItem, WatchNavigation);
+        FilesPanel.Visibility = args.IsSettingsSelected || watching ? Visibility.Collapsed : Visibility.Visible;
+        WatchPanel.Visibility = watching ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
+        if (args.IsSettingsSelected)
+        {
+            ViewModel.RefreshPriority();
+        }
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            await ViewModel.StartWatchingAsync(action => DispatcherQueue.TryEnqueue(() => action()));
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+    }
+
+    private async void OnAddWatchFolder(object sender, RoutedEventArgs args)
+    {
+        if (pickerOpen || !ViewModel.IsAccepting)
+        {
+            return;
+        }
+        pickerOpen = true;
+        try
+        {
+            FolderPicker picker = new(App.MainWindow.AppWindow.Id);
+            PickFolderResult? selected = await picker.PickSingleFolderAsync();
+            if (selected is not null)
+            {
+                WatchedFolder? folder = await ViewModel.AddWatchedFolderAsync(selected.Path);
+                if (folder is not null && ViewModel.IsAccepting)
+                {
+                    WatchFolders.SelectedItem = folder;
+                    WatchFolders.ScrollIntoView(folder);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            pickerOpen = false;
+        }
+    }
+
+    private async void OnWatchFolderToggled(object sender, RoutedEventArgs args)
+    {
+        if (updatingWatchToggle || sender is not ToggleSwitch toggle || toggle.Tag is not WatchedFolder folder ||
+            toggle.IsOn == folder.IsEnabled)
+        {
+            return;
+        }
+        try
+        {
+            await ViewModel.SetWatchedFolderEnabledAsync(folder, toggle.IsOn);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            updatingWatchToggle = true;
+            toggle.IsOn = folder.IsEnabled;
+            updatingWatchToggle = false;
+        }
+    }
+
+    private void OnRemoveWatchFolder(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (sender is Button { Tag: WatchedFolder folder })
+            {
+                ViewModel.RemoveWatchedFolder(folder);
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
     }
 
     private async void OnOpenFiles(object sender, RoutedEventArgs args)
@@ -60,7 +160,7 @@ public sealed partial class MainPage : Page
         try
         {
             FileOpenPicker picker = new(App.MainWindow.AppWindow.Id);
-            foreach (string extension in new[] { ".png", ".jpg", ".jpeg", ".webp" })
+            foreach (string extension in new[] { ".png", ".apng", ".jpg", ".jpeg", ".mpo", ".webp" })
             {
                 picker.FileTypeFilter.Add(extension);
             }
@@ -127,6 +227,77 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void OnWatchContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        SelectorItem container = args.ItemContainer;
+        if (args.Phase == 0)
+        {
+            container.PointerEntered -= OnWatchRowPointerEntered;
+            container.PointerExited -= OnWatchRowPointerExited;
+            container.Tag = false;
+            if (!args.InRecycleQueue)
+            {
+                container.PointerEntered += OnWatchRowPointerEntered;
+                container.PointerExited += OnWatchRowPointerExited;
+                args.RegisterUpdateCallback(OnWatchContainerContentChanging);
+            }
+        }
+        UpdateWatchRemoveVisibility(container);
+    }
+
+    private void OnWatchRowPointerEntered(object sender, PointerRoutedEventArgs args)
+    {
+        SelectorItem container = (SelectorItem)sender;
+        container.Tag = true;
+        UpdateWatchRemoveVisibility(container);
+    }
+
+    private void OnWatchRowPointerExited(object sender, PointerRoutedEventArgs args)
+    {
+        SelectorItem container = (SelectorItem)sender;
+        container.Tag = false;
+        UpdateWatchRemoveVisibility(container);
+    }
+
+    private void OnWatchSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        foreach (object item in args.AddedItems.Concat(args.RemovedItems))
+        {
+            if (WatchFolders.ContainerFromItem(item) is ListViewItem container)
+            {
+                UpdateWatchRemoveVisibility(container);
+            }
+        }
+    }
+
+    private static void UpdateWatchRemoveVisibility(SelectorItem container)
+    {
+        if (container.ContentTemplateRoot is Grid row)
+        {
+            foreach (Button button in row.Children.OfType<Button>())
+            {
+                button.Visibility = BooleanVisibility(container.IsSelected || container.Tag is true);
+            }
+        }
+    }
+
+    private void OnWatchOutputNoticeClosing(InfoBar sender, InfoBarClosingEventArgs args)
+    {
+        if (args.Reason != InfoBarCloseReason.CloseButton)
+        {
+            return;
+        }
+        try
+        {
+            ViewModel.DismissWatchOutputNotice();
+        }
+        catch (Exception exception)
+        {
+            args.Cancel = true;
+            ViewModel.ReportError(exception);
+        }
+    }
+
     private void OnErrorClosed(InfoBar sender, InfoBarClosedEventArgs args)
     {
         if (args.Reason == InfoBarCloseReason.CloseButton)
@@ -135,35 +306,63 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void OnFileContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    private void OnFileContextRequested(UIElement sender, ContextRequestedEventArgs args) =>
+        ShowItemContextMenu<Submission>(FileResults, args, "FileContextMenu");
+
+    private void OnWatchContextRequested(UIElement sender, ContextRequestedEventArgs args) =>
+        ShowItemContextMenu<WatchedFolder>(WatchFolders, args, "WatchContextMenu");
+
+    private static void ShowItemContextMenu<T>(ListView list, ContextRequestedEventArgs args, string menuKey)
+        where T : class
     {
         args.Handled = true;
-        bool pointerRequest = args.TryGetPosition(FileResults, out Windows.Foundation.Point position);
-        Submission? submission = FileResults.SelectedItem as Submission;
+        bool pointerRequest = args.TryGetPosition(list, out Windows.Foundation.Point position);
+        T? item = list.SelectedItem as T;
         if (pointerRequest)
         {
-            Windows.Foundation.Point hostPosition = FileResults.TransformToVisual(null).TransformPoint(position);
-            submission = VisualTreeHelper.FindElementsInHostCoordinates(hostPosition, FileResults)
+            Windows.Foundation.Point hostPosition = list.TransformToVisual(null).TransformPoint(position);
+            item = VisualTreeHelper.FindElementsInHostCoordinates(hostPosition, list)
                 .OfType<FrameworkElement>()
                 .Select(element => element.DataContext)
-                .OfType<Submission>()
+                .OfType<T>()
                 .FirstOrDefault();
         }
 
-        if (submission is null)
+        if (item is null)
         {
             return;
         }
 
-        FileResults.SelectedItem = submission;
-        MenuFlyout menu = (MenuFlyout)FileResults.Resources["FileContextMenu"];
+        list.SelectedItem = item;
+        MenuFlyout menu = (MenuFlyout)list.Resources[menuKey];
         if (pointerRequest)
         {
-            menu.ShowAt(FileResults, new FlyoutShowOptions { Position = position });
+            menu.ShowAt(list, new FlyoutShowOptions { Position = position });
         }
         else
         {
-            menu.ShowAt(FileResults.ContainerFromItem(submission) as FrameworkElement ?? FileResults);
+            menu.ShowAt(list.ContainerFromItem(item) as FrameworkElement ?? list);
+        }
+    }
+
+    private async void OnShowWatchFolderInExplorer(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (WatchFolders.SelectedItem is not WatchedFolder watchedFolder)
+            {
+                throw new InvalidOperationException(Strings.Get("SelectWatchFolder"));
+            }
+
+            StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(watchedFolder.Path);
+            if (!await Windows.System.Launcher.LaunchFolderAsync(folder))
+            {
+                throw new InvalidOperationException(Strings.Get("WatchFolderLaunchFailed"));
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
         }
     }
 
@@ -246,6 +445,35 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void OnProcessPriorityChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle || ProcessPriorityOptions.SelectedIndex is < 0 or > 1)
+        {
+            return;
+        }
+
+        ProcessPriority requested = (ProcessPriority)ProcessPriorityOptions.SelectedIndex;
+        if (requested == ViewModel.SelectedPriority)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveProcessPriority(requested);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            updatingToggle = true;
+            ProcessPriorityOptions.SelectedIndex = (int)ViewModel.SelectedPriority;
+            updatingToggle = false;
+        }
+    }
+
     private void OnMetadataToggled(object sender, RoutedEventArgs args)
     {
         if (!IsLoaded || updatingToggle)
@@ -255,13 +483,46 @@ public sealed partial class MainPage : Page
 
         try
         {
-            ViewModel.SaveMetadataPolicy(MetadataToggle.IsOn);
+            ViewModel.SaveMetadataOptions(PngMetadataToggle.IsOn, JpegMetadataToggle.IsOn);
         }
         catch (Exception exception)
         {
             ViewModel.ReportError(exception);
             updatingToggle = true;
-            MetadataToggle.IsOn = ViewModel.RemoveMetadata;
+            PngMetadataToggle.IsOn = ViewModel.RemovePngMetadata;
+            JpegMetadataToggle.IsOn = ViewModel.RemoveJpegMetadata;
+            updatingToggle = false;
+        }
+    }
+
+    private void OnAppThemeChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle || AppThemeOptions.SelectedIndex is < 0 or > 2)
+        {
+            return;
+        }
+
+        AppTheme requested = AppThemeOptions.SelectedIndex switch
+        {
+            0 => AppTheme.Light,
+            1 => AppTheme.Dark,
+            _ => AppTheme.System
+        };
+        if (requested == ViewModel.AppTheme)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveAppTheme(requested);
+            App.MainWindow.ApplyTheme(requested);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            updatingToggle = true;
+            AppThemeOptions.SelectedIndex = AppThemeIndex(ViewModel.AppTheme);
             updatingToggle = false;
         }
     }
@@ -375,6 +636,26 @@ public sealed partial class MainPage : Page
         {
             ViewModel.ReportError(exception);
             FilenameTemplateBox.Text = ViewModel.FilenameTemplate;
+        }
+    }
+
+    private void OnAutoRecycleToggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle)
+        {
+            return;
+        }
+
+        try
+        {
+            ViewModel.SaveAutomaticallyRecycleOriginals(AutoRecycleToggle.IsOn);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            updatingToggle = true;
+            AutoRecycleToggle.IsOn = ViewModel.AutomaticallyRecycleOriginals;
+            updatingToggle = false;
         }
     }
 }

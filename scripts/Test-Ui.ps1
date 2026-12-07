@@ -124,7 +124,6 @@ public static class ImageOptimizerUiFixture
 
     Test-Ui 'Images page and empty state' {
         Invoke-Ui @('invoke', 'FilesNavigation')
-        Invoke-Ui @('invoke', 'ClearCompleted')
         Invoke-Ui @('wait-for', 'OpenFiles', '-t', '3000')
         if ((Get-ResultCount) -ne 0) { throw 'Expected no session results.' }
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
@@ -139,25 +138,68 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'Settings contains application and safety details' {
         Invoke-Ui @('invoke', 'SettingsItem')
         $tree = Invoke-Ui @('inspect', '--depth', '12', '--json') | Out-String
-        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.0-alpha', 'Saves only verified, strictly smaller images')) {
+        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.1-alpha', 'Saves only verified, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         if ($tree.Contains('AboutNavigation')) { throw 'The separate About navigation item is still present.' }
         Save-Screenshot '03-settings-about.png'
     }
+    Test-Ui 'Settings cards are centered and clear of the scrollbar' {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ImageOptimizerUiWindow
+{
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+}
+'@
+        $window = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json) |
+            Where-Object { [string]$_.hwnd -eq $script:hwnd } | Select-Object -First 1
+        $inspection = Invoke-Ui @('inspect', '--json') | ConvertFrom-Json
+        $scale = [double]$inspection.windows[0].scale
+        if (-not $window -or $scale -le 0) { throw 'Unable to determine window size and DPI.' }
+        try {
+            $width = [int](1100 * $scale)
+            if (-not [ImageOptimizerUiWindow]::SetWindowPos([IntPtr]::new([long]$script:hwnd), [IntPtr]::Zero, 0, 0, $width, $window.height, 0x16)) {
+                throw 'Unable to resize the window.'
+            }
+            Invoke-Ui @('invoke', 'SettingsItem')
+            $panel = (Invoke-Ui @('get-property', 'SettingsPanel', '--json') | ConvertFrom-Json).element
+            $card = (Invoke-Ui @('get-property', 'AppThemeSection', '--json') | ConvertFrom-Json).element
+            if (-not $panel -or -not $card -or $panel.width -le 0 -or $card.width -le 0) {
+                throw 'Settings layout bounds are unavailable.'
+            }
+            $left = $card.x - $panel.x
+            $right = $panel.x + $panel.width - $card.x - $card.width
+            if ([Math]::Abs($left - $right) -gt 2 * $scale -or $right -lt 11 * $scale) {
+                throw "Settings card margins are unbalanced or too narrow: left=$left, right=$right."
+            }
+        } finally {
+            if (-not [ImageOptimizerUiWindow]::SetWindowPos([IntPtr]::new([long]$script:hwnd), [IntPtr]::Zero, 0, 0, $window.width, $window.height, 0x16)) {
+                throw 'Unable to restore the window size.'
+            }
+        }
+    }
     Test-Ui 'Settings in the same window and default metadata preservation' {
         Invoke-Ui @('invoke', 'SettingsItem')
         Invoke-Ui @('invoke', 'MetadataSection', '--action', 'expand')
-        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'Off', '-t', '3000')
-        Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-on')
-        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('wait-for', 'PngMetadataToggle', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('invoke', 'PngMetadataToggle', '--action', 'toggle-on')
+        Invoke-Ui @('wait-for', 'PngMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'Off', '-t', '3000')
         $tree = Invoke-Ui @('inspect', '--depth', '8', '--json') | Out-String
         if ($tree.Contains('Appearance follows Windows light')) { throw 'Appearance information is still on Settings.' }
         if ($tree.Contains('This setting is saved for')) { throw 'Settings timing information is still on Settings.' }
         Invoke-Ui @('invoke', 'FilesNavigation')
         Invoke-Ui @('invoke', 'SettingsItem')
-        Invoke-Ui @('wait-for', 'MetadataToggle', '--value', 'On', '-t', '3000')
-        Invoke-Ui @('invoke', 'MetadataToggle', '--action', 'toggle-off')
+        Invoke-Ui @('wait-for', 'PngMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'JpegMetadataToggle', '--action', 'toggle-on')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'PngMetadataToggle', '--action', 'toggle-off')
+        Invoke-Ui @('wait-for', 'JpegMetadataToggle', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'JpegMetadataToggle', '--action', 'toggle-off')
         Save-Screenshot '02-settings.png'
     }
     Test-Ui 'Lossy replacement requires confirmation in either order' {
