@@ -306,35 +306,63 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void OnFileContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    private void OnFileContextRequested(UIElement sender, ContextRequestedEventArgs args) =>
+        ShowItemContextMenu<Submission>(FileResults, args, "FileContextMenu");
+
+    private void OnWatchContextRequested(UIElement sender, ContextRequestedEventArgs args) =>
+        ShowItemContextMenu<WatchedFolder>(WatchFolders, args, "WatchContextMenu");
+
+    private static void ShowItemContextMenu<T>(ListView list, ContextRequestedEventArgs args, string menuKey)
+        where T : class
     {
         args.Handled = true;
-        bool pointerRequest = args.TryGetPosition(FileResults, out Windows.Foundation.Point position);
-        Submission? submission = FileResults.SelectedItem as Submission;
+        bool pointerRequest = args.TryGetPosition(list, out Windows.Foundation.Point position);
+        T? item = list.SelectedItem as T;
         if (pointerRequest)
         {
-            Windows.Foundation.Point hostPosition = FileResults.TransformToVisual(null).TransformPoint(position);
-            submission = VisualTreeHelper.FindElementsInHostCoordinates(hostPosition, FileResults)
+            Windows.Foundation.Point hostPosition = list.TransformToVisual(null).TransformPoint(position);
+            item = VisualTreeHelper.FindElementsInHostCoordinates(hostPosition, list)
                 .OfType<FrameworkElement>()
                 .Select(element => element.DataContext)
-                .OfType<Submission>()
+                .OfType<T>()
                 .FirstOrDefault();
         }
 
-        if (submission is null)
+        if (item is null)
         {
             return;
         }
 
-        FileResults.SelectedItem = submission;
-        MenuFlyout menu = (MenuFlyout)FileResults.Resources["FileContextMenu"];
+        list.SelectedItem = item;
+        MenuFlyout menu = (MenuFlyout)list.Resources[menuKey];
         if (pointerRequest)
         {
-            menu.ShowAt(FileResults, new FlyoutShowOptions { Position = position });
+            menu.ShowAt(list, new FlyoutShowOptions { Position = position });
         }
         else
         {
-            menu.ShowAt(FileResults.ContainerFromItem(submission) as FrameworkElement ?? FileResults);
+            menu.ShowAt(list.ContainerFromItem(item) as FrameworkElement ?? list);
+        }
+    }
+
+    private async void OnShowWatchFolderInExplorer(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (WatchFolders.SelectedItem is not WatchedFolder watchedFolder)
+            {
+                throw new InvalidOperationException(Strings.Get("SelectWatchFolder"));
+            }
+
+            StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(watchedFolder.Path);
+            if (!await Windows.System.Launcher.LaunchFolderAsync(folder))
+            {
+                throw new InvalidOperationException(Strings.Get("WatchFolderLaunchFailed"));
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
         }
     }
 

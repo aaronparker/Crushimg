@@ -174,7 +174,14 @@
                                   SelectionMode="Single" HorizontalContentAlignment="Stretch"
                                   ContainerContentChanging="OnWatchContainerContentChanging"
                                   SelectionChanged="OnWatchSelectionChanged"
+                                  ContextRequested="OnWatchContextRequested"
                                   AutomationProperties.AutomationId="WatchFolders">
+                            <ListView.Resources>
+                                <MenuFlyout x:Key="WatchContextMenu">
+                                    <MenuFlyoutItem x:Uid="ShowInExplorer" Click="OnShowWatchFolderInExplorer"
+                                                    AutomationProperties.AutomationId="ShowWatchFolderInExplorer" />
+                                </MenuFlyout>
+                            </ListView.Resources>
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />

@@ -28,6 +28,8 @@
   <data name="WatchActivityFormat" xml:space="preserve"><value>Queued: {0} | Processing: {1}</value></data>
   <data name="WatchMonitoringGap" xml:space="preserve"><value>Monitoring was interrupted: {0}. Monitoring resumes automatically when possible, without processing missed images.</value></data>
   <data name="WatchFolderUnavailable" xml:space="preserve"><value>This watched folder is no longer available for changes.</value></data>
+  <data name="SelectWatchFolder" xml:space="preserve"><value>Select a watched folder first.</value></data>
+  <data name="WatchFolderLaunchFailed" xml:space="preserve"><value>Windows could not open the folder in File Explorer.</value></data>
   <data name="WatchWaitingForFile" xml:space="preserve"><value>Waiting for file</value></data>
   <data name="WatchWaitingFormat" xml:space="preserve"><value>Waiting for {0} to finish writing</value></data>
   <data name="WatchReadinessTimeout" xml:space="preserve"><value>The image did not finish writing or become readable within two minutes. Retry from Images when the file is ready.</value></data>
