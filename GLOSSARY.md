@@ -38,6 +38,10 @@ _Avoid_: Folder, batch setting
 A submission's status, original size, resulting size and savings, retained only until cleared or the window closes.
 _Avoid_: History, saved report
 
+**Run size reduction**:
+The combined size reduction from successful optimizations during the current application run, including optimized copies whose originals remain. Repeated successful optimizations each contribute; this is not necessarily disk space freed.
+_Avoid_: Disk space saved
+
 **Watched folder**:
 A folder selected for automatic optimization of **New arrivals**, with a saved enabled or disabled choice.
 _Avoid_: Hot folder, monitored directory

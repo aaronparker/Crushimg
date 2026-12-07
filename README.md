@@ -6,6 +6,8 @@ A single-window, .NET 10 / WinUI 3 utility for image optimization with Magick.NE
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
 
+The bottom activity line also shows the current run's total size reduction and average reduction per successful optimization when space permits. Repeated optimizations and saved copies each count; copies do not necessarily free disk space. Clearing results does not reset these statistics, but closing the app does.
+
 Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the resulting image in its default viewer or show it selected in File Explorer.
 
 ![Image Trim main window](img/imagetrim.png)

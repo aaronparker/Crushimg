@@ -165,4 +165,8 @@
   <data name="ChangedExternally" xml:space="preserve"><value>Changed externally</value></data>
   <data name="BytesFormat" xml:space="preserve"><value>{0:N0} bytes</value></data>
   <data name="SavingsFormat" xml:space="preserve"><value>{0:N0} bytes ({1:N2}%)</value></data>
+  <data name="RunSizeBelowMinimum" xml:space="preserve"><value>&lt;{0:N2}</value></data>
+  <data name="RunAverageEmpty" xml:space="preserve"><value>—</value></data>
+  <data name="RunAverageFormat" xml:space="preserve"><value>{0:N1}%</value></data>
+  <data name="RunStatisticsFormat" xml:space="preserve"><value>Size reduction: {0} MB · Average: {1}</value></data>
 </root>

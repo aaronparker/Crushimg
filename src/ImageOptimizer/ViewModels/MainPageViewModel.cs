@@ -23,6 +23,9 @@ public sealed partial class MainPageViewModel : ObservableObject
     private Task recycling = Task.CompletedTask;
     private bool pumping;
     private bool deleting;
+    private decimal runBytesReduced;
+    private double runPercentageTotal;
+    private long runOptimizations;
 
     public MainPageViewModel(IImageOptimizationService optimizer, ISettingsStore settings, Func<string, string> text,
         IOriginalRecycler? recycler = null, IProcessPriorityService? priorityService = null,
@@ -158,6 +161,20 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Activity { get; set; } = "";
+
+    public string RunStatistics
+    {
+        get
+        {
+            string size = runBytesReduced is > 0 and < 10000
+                ? string.Format(CultureInfo.CurrentCulture, text("RunSizeBelowMinimum"), 0.01m)
+                : (runBytesReduced / 1000000m).ToString("N2", CultureInfo.CurrentCulture);
+            string average = runOptimizations == 0
+                ? text("RunAverageEmpty")
+                : string.Format(CultureInfo.CurrentCulture, text("RunAverageFormat"), runPercentageTotal / runOptimizations);
+            return string.Format(CultureInfo.CurrentCulture, text("RunStatisticsFormat"), size, average);
+        }
+    }
 
     public void SaveMetadataOptions(bool removePng, bool removeJpeg)
     {
@@ -577,6 +594,13 @@ public sealed partial class MainPageViewModel : ObservableObject
                 long savings = Math.Max(0, result.OriginalBytes - result.ResultBytes);
                 double percentage = result.OriginalBytes > 0 ? 100.0 * savings / result.OriginalBytes : 0;
                 submission.Savings = string.Format(CultureInfo.CurrentCulture, text("SavingsFormat"), savings, percentage);
+                if (result.Status == OptimizationStatus.Optimized)
+                {
+                    runBytesReduced += savings;
+                    runPercentageTotal += percentage;
+                    runOptimizations++;
+                    OnPropertyChanged(nameof(RunStatistics));
+                }
                 if (IsAccepting && submission.OutputOptions.SaveAsNewFile &&
                     submission.OutputOptions.AutomaticallyRecycleOriginals && result.Status == OptimizationStatus.Optimized)
                 {

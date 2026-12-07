@@ -8,6 +8,49 @@ namespace ImageOptimizer.App.Tests;
 public sealed class SubmissionQueueTests
 {
     [TestMethod]
+    public async Task RunStatisticsCountSuccessfulOperationsAcrossRetryAndClear()
+    {
+        ControlledOptimizer optimizer = new();
+        MemorySettings settings = new() { Output = new(true, OutputOptions.DefaultTemplate) };
+        MainPageViewModel model = new(optimizer, settings, Text);
+        Assert.AreEqual(string.Format("Size reduction: {0:N2} MB | Average: —", 0), model.RunStatistics);
+
+        model.Submit(["first.png"]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 1_000_000, 500_000, "Saved", "first-new.png"));
+        await model.WhenIdleAsync();
+        model.Retry();
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100_000_000, 90_000_000, "Saved", "second-new.png"));
+        await model.WhenIdleAsync();
+        Assert.AreEqual(string.Format("Size reduction: {0:N2} MB | Average: {1:N1}%", 10.5m, 30), model.RunStatistics);
+
+        model.ClearCompleted();
+        model.Submit(["unchanged.png"]);
+        optimizer.Complete(new(OptimizationStatus.NotSmaller, 100, 100, "Not smaller"));
+        await model.WhenIdleAsync();
+        model.Submit(["failed.png"]);
+        optimizer.Complete(new(OptimizationStatus.Failed, 100, 0, "Failed"));
+        await model.WhenIdleAsync();
+        Assert.AreEqual(string.Format("Size reduction: {0:N2} MB | Average: {1:N1}%", 10.5m, 30), model.RunStatistics);
+
+        MainPageViewModel reopened = new(new ControlledOptimizer(), settings, Text);
+        Assert.AreEqual(string.Format("Size reduction: {0:N2} MB | Average: —", 0), reopened.RunStatistics);
+        await model.StopAsync();
+        await reopened.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task RunStatisticsShowSmallPositiveReduction()
+    {
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
+        model.Submit(["small.png"]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 99, "Saved"));
+        await model.WhenIdleAsync();
+        Assert.AreEqual(string.Format("Size reduction: <{0:N2} MB | Average: {1:N1}%", 0.01m, 1), model.RunStatistics);
+        await model.StopAsync();
+    }
+
+    [TestMethod]
     public async Task WatchNoticeDismissalPersistsAcrossViewModels()
     {
         MemorySettings settings = new();
@@ -645,6 +688,10 @@ public sealed class SubmissionQueueTests
     {
         "BytesFormat" => "{0} bytes",
         "SavingsFormat" => "{0} bytes ({1:F2}%)",
+        "RunSizeBelowMinimum" => "<{0:N2}",
+        "RunAverageEmpty" => "—",
+        "RunAverageFormat" => "{0:N1}%",
+        "RunStatisticsFormat" => "Size reduction: {0} MB | Average: {1}",
         "ProcessingFormat" => "Processing {0}",
         "ErrorFormat" => "Error: {0}",
         "RecycleFailed" => "Could not recycle: {0}",
