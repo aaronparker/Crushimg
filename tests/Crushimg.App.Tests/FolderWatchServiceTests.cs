@@ -15,7 +15,7 @@ public sealed class FolderWatchServiceTests
     [TestInitialize]
     public void Initialize()
     {
-        directory = Path.Combine(Path.GetTempPath(), $"ImageTrim-watch-{Guid.NewGuid():N}");
+        directory = Path.Combine(Path.GetTempPath(), $"Crushimg-watch-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         service = new(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1));
         service.Arrived += arrival =>

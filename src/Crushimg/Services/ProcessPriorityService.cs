@@ -7,7 +7,7 @@ namespace ImageOptimizer.Services;
 
 public sealed class ProcessPriorityService : IProcessPriorityService
 {
-    private const string PolicyKeyPath = @"SOFTWARE\Policies\ImageTrim";
+    private const string PolicyKeyPath = @"SOFTWARE\Policies\Crushimg";
     private const string PolicyValueName = "ProcessPriority";
     private const uint NormalPriorityClass = 0x00000020;
     private const uint BelowNormalPriorityClass = 0x00004000;
@@ -101,7 +101,7 @@ public sealed class ProcessPriorityService : IProcessPriorityService
 
     private static void TracePolicyFailure(Exception exception)
     {
-        System.Diagnostics.Trace.TraceError("Unable to read the ImageTrim process priority policy: " + exception);
+        System.Diagnostics.Trace.TraceError("Unable to read the Crushimg process priority policy: " + exception);
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

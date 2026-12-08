@@ -12,7 +12,7 @@ public sealed class FileSettingsStoreTests
     [TestInitialize]
     public void Initialize()
     {
-        directory = Path.Combine(Path.GetTempPath(), $"ImageTrim-settings-{Guid.NewGuid():N}");
+        directory = Path.Combine(Path.GetTempPath(), $"Crushimg-settings-{Guid.NewGuid():N}");
         path = Path.Combine(directory, "settings.json");
     }
 

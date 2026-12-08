@@ -61,7 +61,7 @@
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop5:ItemType Type="*">
-              <desktop5:Verb Id="OptimizeWithImageTrimmer" Clsid="952CB21F-1289-43F8-8CAB-997DD5A2E718" />
+              <desktop5:Verb Id="OptimizeWithCrushimg" Clsid="952CB21F-1289-43F8-8CAB-997DD5A2E718" />
             </desktop5:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
