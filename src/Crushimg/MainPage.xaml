@@ -69,7 +69,9 @@
                                    MaxWidth="640" HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Submissions.Count), Mode=OneWay}"
                                    Style="{ThemeResource BodyTextBlockStyle}" />
+                        <!-- WinUI insets row backgrounds by 4 horizontally and 2 vertically; compensate for an even 8-DIP gap. -->
                         <ListView x:Name="FileResults" ItemsSource="{x:Bind ViewModel.Submissions, Mode=OneTime}" SelectionMode="Single"
+                                  Padding="4,6,4,6"
                                   ContextRequested="OnFileContextRequested"
                                   IsItemClickEnabled="False" HorizontalContentAlignment="Stretch"
                                   AutomationProperties.AutomationId="FileResults" x:Uid="FileResults">
@@ -82,7 +84,7 @@
                                 </MenuFlyout>
                             </ListView.Resources>
                             <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
+                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                     <Setter Property="Padding" Value="12" />
                                 </Style>
@@ -185,6 +187,7 @@
                                    Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.WatchedFolders.Count), Mode=OneWay}"
                                    Style="{ThemeResource BodyTextBlockStyle}" />
                         <ListView x:Name="WatchFolders" x:Uid="WatchFolders"
+                                  Padding="4,6,4,6"
                                   ItemsSource="{x:Bind ViewModel.WatchedFolders, Mode=OneTime}"
                                   SelectionMode="Single" HorizontalContentAlignment="Stretch"
                                   ContainerContentChanging="OnWatchContainerContentChanging"
@@ -198,7 +201,7 @@
                                 </MenuFlyout>
                             </ListView.Resources>
                             <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
+                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                     <Setter Property="Padding" Value="12" />
                                 </Style>
