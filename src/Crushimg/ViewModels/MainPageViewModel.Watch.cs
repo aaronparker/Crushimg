@@ -13,6 +13,22 @@ public sealed partial class MainPageViewModel
 
     public ObservableCollection<WatchedFolder> WatchedFolders { get; } = [];
 
+    public string? DownloadsFolderPath { get; private set; }
+    public string? ScreenshotsFolderPath { get; private set; }
+    public bool CanAddDownloadsFolder => CanAddQuickFolder(DownloadsFolderPath);
+    public bool CanAddScreenshotsFolder => CanAddQuickFolder(ScreenshotsFolderPath);
+
+    public void SetQuickWatchFolders(string? downloads, string? screenshots)
+    {
+        DownloadsFolderPath = downloads is null ? null : FolderWatchService.NormalizePath(downloads);
+        ScreenshotsFolderPath = screenshots is null ? null : FolderWatchService.NormalizePath(screenshots);
+        OnPropertyChanged(nameof(CanAddDownloadsFolder));
+        OnPropertyChanged(nameof(CanAddScreenshotsFolder));
+    }
+
+    private bool CanAddQuickFolder(string? path) => path is not null &&
+        !WatchedFolders.Any(folder => string.Equals(folder.Path, path, StringComparison.OrdinalIgnoreCase));
+
     [ObservableProperty]
     public partial bool IsWatchOutputNoticeOpen { get; private set; } = true;
 

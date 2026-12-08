@@ -10,6 +10,7 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Microsoft.Windows.Storage.Pickers;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace ImageOptimizer;
 
@@ -25,6 +26,9 @@ public sealed partial class MainPage : Page
     public MainPage(MainPageViewModel viewModel)
     {
         ViewModel = viewModel;
+        ViewModel.SetQuickWatchFolders(
+            GetKnownFolderPath(new("374DE290-123F-4565-9164-39C4925E467B")),
+            GetKnownFolderPath(new("B7BEDE81-DF94-4682-A7D8-57A52620B86F")));
         InitializeComponent();
         Navigation.SelectedItem = FilesNavigation;
         Loaded += OnLoaded;
@@ -44,6 +48,28 @@ public sealed partial class MainPage : Page
         _ => 2
     };
     public static Visibility EmptyVisibility(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private string? GetKnownFolderPath(Guid folderId)
+    {
+        IntPtr path = IntPtr.Zero;
+        try
+        {
+            Marshal.ThrowExceptionForHR(SHGetKnownFolderPath(in folderId, 0x4000, IntPtr.Zero, out path));
+            return Marshal.PtrToStringUni(path) ?? throw new InvalidOperationException("Windows returned an empty known folder path.");
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            return null;
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(path);
+        }
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath(in Guid folderId, uint flags, IntPtr token, out IntPtr path);
 
     public void Submit(IEnumerable<string> paths)
     {
@@ -93,12 +119,7 @@ public sealed partial class MainPage : Page
             PickFolderResult? selected = await picker.PickSingleFolderAsync();
             if (selected is not null)
             {
-                WatchedFolder? folder = await ViewModel.AddWatchedFolderAsync(selected.Path);
-                if (folder is not null && ViewModel.IsAccepting)
-                {
-                    WatchFolders.SelectedItem = folder;
-                    WatchFolders.ScrollIntoView(folder);
-                }
+                await AddWatchFolderAsync(selected.Path);
             }
         }
         catch (Exception exception)
@@ -108,6 +129,37 @@ public sealed partial class MainPage : Page
         finally
         {
             pickerOpen = false;
+        }
+    }
+
+    private async void OnAddDownloadsFolder(object sender, RoutedEventArgs args) =>
+        await AddQuickWatchFolderAsync(ViewModel.DownloadsFolderPath);
+
+    private async void OnAddScreenshotsFolder(object sender, RoutedEventArgs args) =>
+        await AddQuickWatchFolderAsync(ViewModel.ScreenshotsFolderPath);
+
+    private async Task AddQuickWatchFolderAsync(string? path)
+    {
+        try
+        {
+            if (path is not null && ViewModel.IsAccepting)
+            {
+                await AddWatchFolderAsync(path);
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+    }
+
+    private async Task AddWatchFolderAsync(string path)
+    {
+        WatchedFolder? folder = await ViewModel.AddWatchedFolderAsync(path);
+        if (folder is not null && ViewModel.IsAccepting)
+        {
+            WatchFolders.SelectedItem = folder;
+            WatchFolders.ScrollIntoView(folder);
         }
     }
 

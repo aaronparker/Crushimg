@@ -165,6 +165,16 @@
                                           FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                             </AppBarButton.Icon>
                         </AppBarButton>
+                        <AppBarButton x:Uid="AddDownloadsFolder" Icon="Download" Click="OnAddDownloadsFolder"
+                                      IsEnabled="{x:Bind ViewModel.CanAddDownloadsFolder, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="AddDownloadsFolder" />
+                        <AppBarButton x:Uid="AddScreenshotsFolder" Click="OnAddScreenshotsFolder"
+                                      IsEnabled="{x:Bind ViewModel.CanAddScreenshotsFolder, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="AddScreenshotsFolder">
+                            <AppBarButton.Icon>
+                                <FontIcon Glyph="&#xF406;" FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                            </AppBarButton.Icon>
+                        </AppBarButton>
                     </CommandBar>
                     <Grid Grid.Row="2">
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

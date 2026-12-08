@@ -76,6 +76,37 @@ public sealed class SubmissionQueueTests
     }
 
     [TestMethod]
+    public async Task QuickFolderAvailabilityTracksRestoredAddedAndRemovedFolders()
+    {
+        using FolderWatchService watches = new();
+        MemorySettings settings = new();
+        string downloads = FolderWatchService.NormalizePath(Path.GetTempPath());
+        string screenshots = FolderWatchService.NormalizePath(Directory.GetCurrentDirectory());
+        Assert.AreNotEqual(downloads, screenshots);
+        settings.SaveWatchedFolders([new(screenshots, false)]);
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text, folderWatchService: watches);
+        model.SetQuickWatchFolders(downloads + Path.DirectorySeparatorChar, screenshots.ToUpperInvariant());
+        Assert.IsTrue(model.CanAddDownloadsFolder);
+        Assert.IsFalse(model.CanAddScreenshotsFolder);
+
+        List<string?> changes = [];
+        model.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        WatchedFolder added = (await model.AddWatchedFolderAsync(downloads))!;
+        Assert.IsFalse(model.CanAddDownloadsFolder);
+        CollectionAssert.Contains(changes, nameof(model.CanAddDownloadsFolder));
+        Assert.HasCount(2, settings.LoadWatchedFolders());
+        Assert.AreSame(added, await model.AddWatchedFolderAsync(downloads.ToUpperInvariant()));
+        Assert.HasCount(2, model.WatchedFolders);
+
+        model.RemoveWatchedFolder(model.WatchedFolders[0]);
+        Assert.IsTrue(model.CanAddScreenshotsFolder);
+        model.RemoveWatchedFolder(added);
+        Assert.IsTrue(model.CanAddDownloadsFolder);
+        Assert.IsEmpty(settings.LoadWatchedFolders());
+        await model.StopAsync();
+    }
+
+    [TestMethod]
     public async Task AutomaticSubmissionsShareTheQueueAndCaptureSettingsBeforeProcessing()
     {
         using FolderWatchService watches = new();

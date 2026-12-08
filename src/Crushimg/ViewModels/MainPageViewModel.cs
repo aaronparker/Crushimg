@@ -37,6 +37,11 @@ public sealed partial class MainPageViewModel : ObservableObject
         this.recycler = recycler ?? new OriginalRecycler();
         this.priorityService = priorityService ?? new ProcessPriorityService();
         this.folderWatchService = folderWatchService;
+        WatchedFolders.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(CanAddDownloadsFolder));
+            OnPropertyChanged(nameof(CanAddScreenshotsFolder));
+        };
         Activity = text("Idle");
         try
         {

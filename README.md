@@ -48,7 +48,7 @@ After processing finishes, **Delete originals** offers to move originals of succ
 
 ### Watch
 
-**Watch** automatically optimizes new images added directly to selected folders while Crushimg is open. Add a folder with the folder picker; it starts enabled, and its path and toggle choice are saved across restarts. Right-click a folder (or select it and press Shift+F10) to open it in File Explorer. Remove only removes the watch entry, never the folder or its files. Accessible local, removable-drive and network folders can be selected, subject to the optimizer's existing filesystem safety requirements.
+**Watch** automatically optimizes new images added directly to selected folders while Crushimg is open. Add a folder with the folder picker or the Downloads and Screenshots shortcuts; it starts enabled, and its path and toggle choice are saved across restarts. The shortcuts use Windows' current known-folder locations and require the folders to exist and be accessible. Right-click a folder (or select it and press Shift+F10) to open it in File Explorer. Remove only removes the watch entry, never the folder or its files. Accessible local, removable-drive and network folders can be selected, subject to the optimizer's existing filesystem safety requirements.
 
 Existing images, subfolders, edits, overwrites and images missed while monitoring is off are not processed. New copies, moves and completed temporary-file renames are eligible; generated Crushimg outputs are excluded to prevent loops. A file must become readable and stop changing for two seconds, within a two-minute readiness window, before optimization begins. A stalled arrival gets an explanatory failed result that can be retried from Images.
 
