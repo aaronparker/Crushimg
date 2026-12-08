@@ -111,7 +111,7 @@ when the relevant condition is successfully resolved.
 ## Context and source
 
 Current optimization runs through `Task.Run` in
-`src\ImageOptimizer.Core\ImageOptimizationService.cs`. Settings use
+`src\Crushimg.Core\ImageOptimizationService.cs`. Settings use
 `SettingsStore` for packaged builds and `FileSettingsStore` for unpackaged
 builds.
 

@@ -21,8 +21,8 @@
   <mp:PhoneIdentity PhoneProductId="EF91867F-A56D-448F-AF28-A237A3834627" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Image Trim</DisplayName>
-    <PublisherDisplayName>Image Trim</PublisherDisplayName>
+    <DisplayName>Crushimg</DisplayName>
+    <PublisherDisplayName>Crushimg</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on"/>
@@ -42,7 +42,7 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Image Trim"
+        DisplayName="Crushimg"
         Description="Image optimization with lossless and lossy options"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -53,8 +53,8 @@
       <Extensions>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:SurrogateServer DisplayName="Image Trim Explorer command">
-              <com:Class Id="952CB21F-1289-43F8-8CAB-997DD5A2E718" Path="ImageOptimizer.ShellExtension.dll" ThreadingModel="STA" />
+            <com:SurrogateServer DisplayName="Crushimg Explorer command">
+              <com:Class Id="952CB21F-1289-43F8-8CAB-997DD5A2E718" Path="Crushimg.ShellExtension.dll" ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>

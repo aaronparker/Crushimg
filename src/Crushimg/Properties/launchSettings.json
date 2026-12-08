@@ -1,9 +1,9 @@
 {
   "profiles": {
-    "ImageOptimizer (Package)": {
+    "Crushimg (Package)": {
       "commandName": "MsixPackage"
     },
-    "ImageOptimizer (Unpackaged)": {
+    "Crushimg (Unpackaged)": {
       "commandName": "Project"
     }
   }

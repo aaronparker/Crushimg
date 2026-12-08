@@ -13,7 +13,7 @@ if (-not $installation) {
     throw 'Visual Studio Build Tools with Desktop development with C++ are required.'
 }
 $msbuild = Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'
-$project = Join-Path $PSScriptRoot '..\src\ImageOptimizer.ShellExtension\ImageOptimizer.ShellExtension.vcxproj'
+$project = Join-Path $PSScriptRoot '..\src\Crushimg.ShellExtension\Crushimg.ShellExtension.vcxproj'
 # A dotnet MSBuild parent sets these for its own SDK; do not pass them to Visual Studio MSBuild.
 Remove-Item Env:MSBuildSDKsPath, Env:MSBUILD_EXE_PATH -ErrorAction SilentlyContinue
 & $msbuild $project -nologo -verbosity:quiet "-p:Platform=$Platform" "-p:Configuration=$Configuration"

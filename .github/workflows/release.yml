@@ -65,27 +65,27 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          winapp package src/ImageOptimizer/ImageOptimizer.csproj --configuration Release --arch ${{ matrix.arch }} --no-sign --output "out/ImageTrim-${{ matrix.arch }}.msix"
+          winapp package src/Crushimg/Crushimg.csproj --configuration Release --arch ${{ matrix.arch }} --no-sign --output "out/Crushimg-${{ matrix.arch }}.msix"
           if ($LASTEXITCODE -ne 0) { throw "MSIX build failed" }
 
       - name: Publish unpackaged build
         shell: pwsh
         run: |
-          dotnet publish src/ImageOptimizer/ImageOptimizer.csproj --configuration Release `
+          dotnet publish src/Crushimg/Crushimg.csproj --configuration Release `
             --runtime win-${{ matrix.arch }} "-p:Platform=$env:PLATFORM" -p:WindowsPackageType=None `
             --output "publish/${{ matrix.arch }}" --nologo
           if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
-          Compress-Archive -Path "publish/${{ matrix.arch }}/*" -DestinationPath "out/ImageTrim-${{ matrix.arch }}.zip"
+          Compress-Archive -Path "publish/${{ matrix.arch }}/*" -DestinationPath "out/Crushimg-${{ matrix.arch }}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ImageTrim-${{ matrix.arch }}-msix
+          name: Crushimg-${{ matrix.arch }}-msix
           path: out/*.msix
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ImageTrim-${{ matrix.arch }}-zip
+          name: Crushimg-${{ matrix.arch }}-zip
           path: out/*.zip
           if-no-files-found: error
 

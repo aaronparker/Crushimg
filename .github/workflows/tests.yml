@@ -21,7 +21,7 @@ jobs:
           global-json-file: global.json
 
       - name: Test core
-        run: dotnet test .\tests\ImageOptimizer.Core.Tests\ImageOptimizer.Core.Tests.csproj --configuration Release
+        run: dotnet test .\tests\Crushimg.Core.Tests\Crushimg.Core.Tests.csproj --configuration Release
 
       - name: Test app
-        run: dotnet test .\tests\ImageOptimizer.App.Tests\ImageOptimizer.App.Tests.csproj --configuration Release
+        run: dotnet test .\tests\Crushimg.App.Tests\Crushimg.App.Tests.csproj --configuration Release

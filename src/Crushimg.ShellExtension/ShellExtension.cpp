@@ -85,7 +85,7 @@ namespace
         }
         IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* title) override
         {
-            return SHStrDupW(L"Optimize with Image Trim", title);
+            return SHStrDupW(L"Optimize with Crushimg", title);
         }
         IFACEMETHODIMP GetIcon(IShellItemArray*, LPWSTR* icon) override
         {

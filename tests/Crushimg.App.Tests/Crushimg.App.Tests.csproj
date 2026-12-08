@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.0.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="..\..\src\Crushimg.Core\Crushimg.Core.csproj" />
+    <Compile Include="..\..\src\Crushimg\ViewModels\*.cs" Link="ViewModels\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\Crushimg\Services\ISettingsStore.cs" Link="Services\ISettingsStore.cs" />
+    <Compile Include="..\..\src\Crushimg\Services\IProcessPriorityService.cs" Link="Services\IProcessPriorityService.cs" />
+    <Compile Include="..\..\src\Crushimg\Services\ProcessPriorityService.cs" Link="Services\ProcessPriorityService.cs" />
+    <Compile Include="..\..\src\Crushimg\Services\FileSettingsStore.cs" Link="Services\FileSettingsStore.cs" />
+    <Compile Include="..\..\src\Crushimg\Services\FolderWatchService.cs" Link="Services\FolderWatchService.cs" />
+    <Compile Include="..\..\src\Crushimg\Services\WindowPlacement.cs" Link="Services\WindowPlacement.cs" />
+    <Compile Include="..\..\src\Crushimg\Services\ActivationFiles.cs" Link="Services\ActivationFiles.cs" />
+    <Compile Include="..\..\src\Crushimg.Core\TransactionalFileCommit.cs" Link="TransactionalFileCommit.cs" />
+    <EmbeddedResource Include="..\..\src\Crushimg.Core\CommitResources.resx" LogicalName="ImageOptimizer.Core.CommitResources.resources" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+</Project>

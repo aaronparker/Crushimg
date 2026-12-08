@@ -4,9 +4,9 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
-  <data name="AppTitle" xml:space="preserve"><value>Image Trim</value></data>
+  <data name="AppTitle" xml:space="preserve"><value>Crushimg</value></data>
   <data name="OpenVerb" xml:space="preserve"><value>Optimize image</value></data>
-  <data name="AppTitleBar.Title" xml:space="preserve"><value>Image Trim</value></data>
+  <data name="AppTitleBar.Title" xml:space="preserve"><value>Crushimg</value></data>
   <data name="Navigation.AutomationProperties.Name" xml:space="preserve"><value>Main navigation</value></data>
   <data name="FilesNavigation.Content" xml:space="preserve"><value>Images</value></data>
   <data name="FilesNavigation.AutomationProperties.Name" xml:space="preserve"><value>Images</value></data>
@@ -73,7 +73,7 @@
   <data name="ImageProcessingHeading.Text" xml:space="preserve"><value>Image processing</value></data>
   <data name="AboutHeading.Text" xml:space="preserve"><value>About</value></data>
   <data name="AppThemeSection.Header" xml:space="preserve"><value>App theme</value></data>
-  <data name="AppThemeSection.Description" xml:space="preserve"><value>Choose how Image Trim appears</value></data>
+  <data name="AppThemeSection.Description" xml:space="preserve"><value>Choose how Crushimg appears</value></data>
   <data name="AppThemeSection.AutomationProperties.Name" xml:space="preserve"><value>App theme</value></data>
   <data name="AppThemeOptions.AutomationProperties.Name" xml:space="preserve"><value>App theme</value></data>
   <data name="AppThemeLight.Content" xml:space="preserve"><value>Light</value></data>
@@ -95,15 +95,15 @@
   <data name="OutputSection.Description" xml:space="preserve"><value>Save optimized images as new files</value></data>
   <data name="OutputSection.AutomationProperties.Name" xml:space="preserve"><value>Output</value></data>
   <data name="ProcessPrioritySection.Header" xml:space="preserve"><value>Process priority</value></data>
-  <data name="ProcessPrioritySection.Description" xml:space="preserve"><value>Set the CPU scheduling priority for Image Trim</value></data>
+  <data name="ProcessPrioritySection.Description" xml:space="preserve"><value>Set the CPU scheduling priority for Crushimg</value></data>
   <data name="ProcessPrioritySection.AutomationProperties.Name" xml:space="preserve"><value>Process priority</value></data>
   <data name="ProcessPriorityOptions.AutomationProperties.Name" xml:space="preserve"><value>Process priority</value></data>
   <data name="ProcessPriorityNormal.Content" xml:space="preserve"><value>Normal</value></data>
   <data name="ProcessPriorityLow.Content" xml:space="preserve"><value>Low</value></data>
   <data name="ProcessPriorityManaged" xml:space="preserve"><value>Managed by your administrator.</value></data>
-  <data name="ProcessPriorityInvalidPolicyWarning" xml:space="preserve"><value>Image Trim found an unsupported or incorrectly typed administrator process priority policy. Your saved preference is in use.</value></data>
-  <data name="ProcessPriorityReadWarning" xml:space="preserve"><value>Image Trim could not read the administrator process priority policy. Your saved preference is in use.</value></data>
-  <data name="ProcessPriorityApplicationWarning" xml:space="preserve"><value>Image Trim could not apply the requested process priority. The effective priority is {0}. Optimization will continue.</value></data>
+  <data name="ProcessPriorityInvalidPolicyWarning" xml:space="preserve"><value>Crushimg found an unsupported or incorrectly typed administrator process priority policy. Your saved preference is in use.</value></data>
+  <data name="ProcessPriorityReadWarning" xml:space="preserve"><value>Crushimg could not read the administrator process priority policy. Your saved preference is in use.</value></data>
+  <data name="ProcessPriorityApplicationWarning" xml:space="preserve"><value>Crushimg could not apply the requested process priority. The effective priority is {0}. Optimization will continue.</value></data>
   <data name="EffectivePriorityNormal" xml:space="preserve"><value>Normal</value></data>
   <data name="EffectivePriorityLow" xml:space="preserve"><value>Low</value></data>
   <data name="SaveAsNewToggle.OffContent" xml:space="preserve"><value>Off</value></data>
@@ -115,9 +115,9 @@
   <data name="AutoRecycleCard.Header" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
   <data name="AutoRecycleCard.Description" xml:space="preserve"><value>After saving a verified new file, move its original to the Recycle Bin, including for lossy optimization. If Windows warns that a file cannot be recycled, cancel to keep it.</value></data>
   <data name="AutoRecycleToggle.AutomationProperties.Name" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
-  <data name="AboutSection.Header" xml:space="preserve"><value>Image Trim</value></data>
+  <data name="AboutSection.Header" xml:space="preserve"><value>Crushimg</value></data>
   <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.1-alpha</value></data>
-  <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Image Trim</value></data>
+  <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Crushimg</value></data>
   <data name="PresetOptions.AutomationProperties.Name" xml:space="preserve"><value>Optimization level</value></data>
   <data name="PresetLossless.Content" xml:space="preserve"><value>Lossless (recommended)</value></data>
   <data name="PresetHighQuality.Content" xml:space="preserve"><value>High quality (lossy)</value></data>

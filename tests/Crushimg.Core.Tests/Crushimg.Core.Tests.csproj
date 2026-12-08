@@ -8,6 +8,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="MSTest" Version="4.5.3" />
-    <ProjectReference Include="..\..\src\ImageOptimizer.Core\ImageOptimizer.Core.csproj" />
+    <ProjectReference Include="..\..\src\Crushimg.Core\Crushimg.Core.csproj" />
   </ItemGroup>
 </Project>

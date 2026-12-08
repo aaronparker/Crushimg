@@ -3,7 +3,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$project = Join-Path $PSScriptRoot '..\src\ImageOptimizer\ImageOptimizer.csproj'
+$project = Join-Path $PSScriptRoot '..\src\Crushimg\Crushimg.csproj'
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) {
     throw "Output directory already exists: $output. Choose a new directory."
@@ -15,7 +15,7 @@ foreach ($target in @(
     @{ Architecture = 'arm64'; Platform = 'ARM64' }
 )) {
     $architecture = $target.Architecture
-    $package = Join-Path $output "ImageTrim-$architecture.msix"
+    $package = Join-Path $output "Crushimg-$architecture.msix"
     & winapp package $project --configuration Release --arch $architecture --no-sign --output $package
     if ($LASTEXITCODE -ne 0) {
         throw "MSIX build for $architecture failed with exit code $LASTEXITCODE."

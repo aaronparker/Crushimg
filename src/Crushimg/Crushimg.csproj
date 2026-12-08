@@ -33,8 +33,8 @@
   </Target>
 
   <ItemGroup>
-    <Content Include="$(MSBuildProjectDirectory)\obj\ShellExtension\$(ShellExtensionPlatform)\$(Configuration)\ImageOptimizer.ShellExtension.dll">
-      <Link>ImageOptimizer.ShellExtension.dll</Link>
+    <Content Include="$(MSBuildProjectDirectory)\obj\ShellExtension\$(ShellExtensionPlatform)\$(Configuration)\Crushimg.ShellExtension.dll">
+      <Link>Crushimg.ShellExtension.dll</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
@@ -105,6 +105,6 @@
     <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">False</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\ImageOptimizer.Core\ImageOptimizer.Core.csproj" />
+    <ProjectReference Include="..\Crushimg.Core\Crushimg.Core.csproj" />
   </ItemGroup>
 </Project>
