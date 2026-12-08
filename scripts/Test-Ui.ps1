@@ -62,7 +62,7 @@ try {
     $windows = @(Invoke-Ui @('list-windows', '--json') | ConvertFrom-Json)
     $main = $windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' } | Select-Object -First 1
     if (-not $main) { throw 'No real application window; UI tests cannot pass.' }
-    if ($main.title -ne 'Image Trim') { throw "Unexpected window title: $($main.title)" }
+    if ($main.title -ne 'Crushimg') { throw "Unexpected window title: $($main.title)" }
     $script:hwnd = [string]$main.hwnd
     $fixture = Join-Path $ArtifactDirectory 'ui-fixture.png'
     Add-Type -TypeDefinition @'
@@ -138,7 +138,7 @@ public static class ImageOptimizerUiFixture
     Test-Ui 'Settings contains application and safety details' {
         Invoke-Ui @('invoke', 'SettingsItem')
         $tree = Invoke-Ui @('inspect', '--depth', '12', '--json') | Out-String
-        foreach ($label in @('About', 'Image Trim', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.1-alpha', 'Saves only verified, strictly smaller images')) {
+        foreach ($label in @('About', 'Crushimg', 'WinUI 3', '.NET 10', 'Magick.NET', 'Version 1.0.1-alpha', 'Saves only verified, strictly smaller images')) {
             if (-not $tree.Contains($label)) { throw "Missing About detail: $label" }
         }
         if ($tree.Contains('AboutNavigation')) { throw 'The separate About navigation item is still present.' }
@@ -361,7 +361,7 @@ public static class ImageOptimizerShellActivation
         Invoke-Ui @('wait-for', 'ui-fixture.png', '--type', 'Text', '-t', '30000')
         Invoke-Ui @('wait-for', 'Activity', '--value', 'Ready.', '--contains', '-t', '30000')
         if ((Get-ResultCount) -ne 1) { throw 'Open With did not submit the cleared file.' }
-        $windows = @(Invoke-Checked @('ui', 'list-windows', '-a', 'ImageOptimizer', '--json') | ConvertFrom-Json)
+        $windows = @(Invoke-Checked @('ui', 'list-windows', '-a', 'Crushimg', '--json') | ConvertFrom-Json)
         if (@($windows | Where-Object { $_.className -eq 'WinUIDesktopWin32WindowClass' }).Count -ne 1) {
             throw 'More than one application window.'
         }

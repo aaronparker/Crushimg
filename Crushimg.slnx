@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Crushimg.Core/Crushimg.Core.csproj" />
+    <Project Path="src/Crushimg/Crushimg.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Crushimg.App.Tests/Crushimg.App.Tests.csproj" />
+    <Project Path="tests/Crushimg.Core.Tests/Crushimg.Core.Tests.csproj" />
+  </Folder>
+</Solution>

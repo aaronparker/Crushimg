@@ -1,10 +1,10 @@
-# Image Trim
+# Crushimg
 
-![ImageTrim logo](img/appicon/imagetrim48.png)
+![Crushimg logo](img/appicon/crushimg48.png)
 
-Image Trim is a single-window, .NET 10 / WinUI 3 utility for lossless image optimization with Magick.NET. Optional lossy presets trade image fidelity for potentially smaller files.
+Crushimg is a single-window, .NET 10 / WinUI 3 utility for lossless image optimization with Magick.NET. Optional lossy presets trade image fidelity for potentially smaller files.
 
-Drop PNG/APNG, JPEG/MPO or WebP files into the app, choose **Open files**, use File Explorer's **Open with > Image Trim**, or select files and choose **Optimize with Image Trim** from the Windows 11 context menu. Processing starts immediately.
+Drop PNG/APNG, JPEG/MPO or WebP files into the app, choose **Open files**, use File Explorer's **Open with > Crushimg**, or select files and choose **Optimize with Crushimg** from the Windows 11 context menu. Processing starts immediately.
 
 Each session result shows the file name, original and resulting size, saved bytes and percentage, and an explanatory status. Only a verified, strictly smaller candidate can be saved. By default it updates the same file without a permanent backup; optionally it is saved as a new file. Unsupported, unsafe and unverifiable cases leave the original intact; a savings result is not guaranteed.
 
@@ -12,7 +12,7 @@ The bottom activity line also shows the current run's total size reduction and a
 
 Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the resulting image in its default viewer or show it selected in File Explorer.
 
-![Image Trim main window](img/imagetrim.png)
+![Crushimg main window](img/crushimg.png)
 
 ## Requirements and support
 
@@ -27,7 +27,7 @@ Windows 11 x64 development execution, a native ARM64 packaged development launch
 
 The Images, Watch, Settings and About views share one window.
 
-![Image Trim main window](img/imagetrim-settings.png)
+![Crushimg main window](img/crushimg-settings.png)
 
 **Optimization level** defaults to Lossless. The **High quality** and **Smaller files** presets are lossy:
 
@@ -48,11 +48,11 @@ After processing finishes, **Delete originals** offers to move originals of succ
 
 ### Watch
 
-**Watch** automatically optimizes new images added directly to selected folders while Image Trim is open. Add a folder with the folder picker; it starts enabled, and its path and toggle choice are saved across restarts. Right-click a folder (or select it and press Shift+F10) to open it in File Explorer. Remove only removes the watch entry, never the folder or its files. Accessible local, removable-drive and network folders can be selected, subject to the optimizer's existing filesystem safety requirements.
+**Watch** automatically optimizes new images added directly to selected folders while Crushimg is open. Add a folder with the folder picker or the Downloads and Screenshots shortcuts; it starts enabled, and its path and toggle choice are saved across restarts. The shortcuts use Windows' current known-folder locations and require the folders to exist and be accessible. Right-click a folder (or select it and press Shift+F10) to open it in File Explorer. Remove only removes the watch entry, never the folder or its files. Accessible local, removable-drive and network folders can be selected, subject to the optimizer's existing filesystem safety requirements.
 
-Existing images, subfolders, edits, overwrites and images missed while monitoring is off are not processed. New copies, moves and completed temporary-file renames are eligible; generated Image Trim outputs are excluded to prevent loops. A file must become readable and stop changing for two seconds, within a two-minute readiness window, before optimization begins. A stalled arrival gets an explanatory failed result that can be retried from Images.
+Existing images, subfolders, edits, overwrites and images missed while monitoring is off are not processed. New copies, moves and completed temporary-file renames are eligible; generated Crushimg outputs are excluded to prevent loops. A file must become readable and stop changing for two seconds, within a two-minute readiness window, before optimization begins. A stalled arrival gets an explanatory failed result that can be retried from Images.
 
-![Image Trim main window](img/imagetrim-watch.png)
+![Crushimg main window](img/crushimg-watch.png)
 
 Automatic work shares the sequential queue with manual submissions and captures current settings on submission, **including replacement or recycling of originals when configured**. Watch shows each folder's monitoring status and queued/processing counts; detailed session results appear in Images. Disabling or removing a folder discards its pending automatic work but lets an already-running optimization finish. Unavailable folders remain listed and enabled and recover automatically. Monitoring gaps are reported visibly, and recovery starts fresh without catching up missed images.
 
@@ -84,15 +84,15 @@ Caption buttons follow the current app theme, using dark glyphs in light mode an
 
 Install the .NET 10 SDK, Visual Studio Build Tools with **Desktop development with C++** (including the Windows 11 SDK 10.0.26100.0 and MSVC tools for the target architectures), and [WinApp CLI](https://github.com/microsoft/WinAppCli) 0.8 or newer. The native tools build the Explorer context-menu extension; the app itself uses ordinary .NET JIT builds. Developer Mode is needed for development registration.
 
-For packaged development, use `winapp run` instead of launching the loose executable from a `bin` folder. For normal packaged use, install the signed MSIX bundle and launch **Image Trim** from Start or File Explorer's **Open with** menu. Unpackaged builds are published separately as described below.
+For packaged development, use `winapp run` instead of launching the loose executable from a `bin` folder. For normal packaged use, install the signed MSIX bundle and launch **Crushimg** from Start or File Explorer's **Open with** menu. Unpackaged builds are published separately as described below.
 
 ```powershell
-dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=x64
-dotnet build .\src\ImageOptimizer\ImageOptimizer.csproj -p:Platform=ARM64 -r win-arm64
-dotnet test .\tests\ImageOptimizer.Core.Tests\ImageOptimizer.Core.Tests.csproj
-dotnet test .\tests\ImageOptimizer.App.Tests\ImageOptimizer.App.Tests.csproj
-.\scripts\Test-ShellIcon.ps1 -ExtensionPath .\src\ImageOptimizer\obj\ShellExtension\ARM64\Debug\ImageOptimizer.ShellExtension.dll
-winapp run .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --devtools off --detach --json
+dotnet build .\src\Crushimg\Crushimg.csproj -p:Platform=x64
+dotnet build .\src\Crushimg\Crushimg.csproj -p:Platform=ARM64 -r win-arm64
+dotnet test .\tests\Crushimg.Core.Tests\Crushimg.Core.Tests.csproj
+dotnet test .\tests\Crushimg.App.Tests\Crushimg.App.Tests.csproj
+.\scripts\Test-ShellIcon.ps1 -ExtensionPath .\src\Crushimg\obj\ShellExtension\ARM64\Debug\Crushimg.ShellExtension.dll
+winapp run .\src\Crushimg\Crushimg.csproj --arch x64 --devtools off --detach --json
 ```
 
 Run the shell icon check with a DLL matching the architecture of the PowerShell process.
@@ -115,16 +115,16 @@ Build separate Release outputs for both architectures:
 .\scripts\Build-TestVariants.ps1 -OutputDirectory .\artifacts\my-test-variants
 ```
 
-The script prints its output directory, which must not already exist. It contains `ImageTrim-x64.msix`, `ImageTrim-arm64.msix`, and the `unpackaged-x64` and `unpackaged-arm64` publish directories. Each unpackaged directory is self-contained; copy the entire directory and launch its `ImageOptimizer.exe`, not the executable alone. The unsigned MSIX packages require separate signing and certificate trust before normal installation; see the next section.
+The script prints its output directory, which must not already exist. It contains `Crushimg-x64.msix`, `Crushimg-arm64.msix`, and the `unpackaged-x64` and `unpackaged-arm64` publish directories. Each unpackaged directory is self-contained; copy the entire directory and launch its `Crushimg.exe`, not the executable alone. The unsigned MSIX packages require separate signing and certificate trust before normal installation; see the next section.
 
-Unpackaged settings are stored separately from packaged settings in `%LOCALAPPDATA%\Image Trim\settings.json`. Unpackaged builds do not register the MSIX-provided Explorer context menu or Open With associations. Test each architecture on an appropriate machine: x64 execution on ARM64 uses emulation and is not a substitute for native x64 testing.
+Unpackaged settings remain stored separately from packaged settings in `%LOCALAPPDATA%\Crushimg\settings.json` so existing preferences are retained after the rename. Unpackaged builds do not register the MSIX-provided Explorer context menu or Open With associations. Test each architecture on an appropriate machine: x64 execution on ARM64 uses emulation and is not a substitute for native x64 testing.
 
 ## Direct MSIX distribution
 
 Create a self-contained, unsigned two-architecture bundle:
 
 ```powershell
-winapp package .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --arch arm64 --no-sign --output .\artifacts\ImageOptimizer.msixbundle
+winapp package .\src\Crushimg\Crushimg.csproj --arch x64 --arch arm64 --no-sign --output .\artifacts\Crushimg.msixbundle
 ```
 
 **Unsigned artifacts cannot be installed normally.** For local development:
@@ -134,11 +134,11 @@ winapp package .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --arch arm6
 3. Package and install the development bundle.
 
 ```powershell
-winapp cert generate --manifest .\src\ImageOptimizer\Package.appxmanifest --output .\artifacts\devcert.pfx
+winapp cert generate --manifest .\src\Crushimg\Package.appxmanifest --output .\artifacts\devcert.pfx
 # Administrator approval is required; this changes the machine trust store.
 winapp cert install .\artifacts\devcert.pfx
-winapp package .\src\ImageOptimizer\ImageOptimizer.csproj --arch x64 --arch arm64 --cert .\artifacts\devcert.pfx --output .\artifacts\ImageOptimizer-dev.msixbundle
-Add-AppxPackage .\artifacts\ImageOptimizer-dev.msixbundle
+winapp package .\src\Crushimg\Crushimg.csproj --arch x64 --arch arm64 --cert .\artifacts\devcert.pfx --output .\artifacts\Crushimg-dev.msixbundle
+Add-AppxPackage .\artifacts\Crushimg-dev.msixbundle
 ```
 
 The default certificate password is public and development-only. Never distribute it or commit certificates/passwords. No production credentials are generated or required to build.
@@ -146,7 +146,7 @@ The default certificate password is public and development-only. Never distribut
 For release, obtain a trusted code-signing certificate through your own signing policy, set `Identity.Publisher` in the package manifest to **exactly** its subject, rebuild the unsigned bundle, and sign using a protected pipeline. For example, with your approved certificate and timestamp service:
 
 ```powershell
-winapp sign .\artifacts\ImageOptimizer.msixbundle <protected-release-certificate.pfx> --timestamp <approved-timestamp-url>
+winapp sign .\artifacts\Crushimg.msixbundle <protected-release-certificate.pfx> --timestamp <approved-timestamp-url>
 ```
 
 Protect certificate passwords through your signing infrastructure rather than source or shell history. Release signing and certificate trust are user-owned deployment steps, not completed by this repository.

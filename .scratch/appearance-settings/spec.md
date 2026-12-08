@@ -38,9 +38,9 @@ the existing localization and settings-control patterns.
 
 ## Context
 
-Settings currently reside in `src\ImageOptimizer\MainPage.xaml`. Theme-sensitive
+Settings currently reside in `src\Crushimg\MainPage.xaml`. Theme-sensitive
 caption and backdrop handling resides in
-`src\ImageOptimizer\MainWindow.xaml.cs`.
+`src\Crushimg\MainWindow.xaml.cs`.
 
 See [Process priority settings](..\process-priority-settings\spec.md) for the
 Performance category.

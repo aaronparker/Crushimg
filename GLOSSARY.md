@@ -51,7 +51,7 @@ An image newly added directly to a **Watched folder** while monitoring is active
 _Avoid_: File change, existing image
 
 **Preferred priority**:
-The user's saved choice of Normal or Low for ImageTrim, retained even when an **Enforced priority** overrides it.
+The user's saved choice of Normal or Low for Crushimg, retained even when an **Enforced priority** overrides it.
 _Avoid_: Effective priority, administrator setting
 
 **Enforced priority**:
@@ -59,7 +59,7 @@ The Normal or Low priority required by a valid administrator policy, taking prec
 _Avoid_: User preference, effective priority
 
 **Effective priority**:
-The actual scheduling priority of the running ImageTrim process, which can differ from the **Preferred priority** or **Enforced priority** when applying a change fails.
+The actual scheduling priority of the running Crushimg process, which can differ from the **Preferred priority** or **Enforced priority** when applying a change fails.
 _Avoid_: Requested priority, selected priority
 
 **Animation**:

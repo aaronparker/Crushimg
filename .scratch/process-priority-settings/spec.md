@@ -15,7 +15,7 @@ The preferred priority is saved per user using the existing packaged and
 unpackaged settings stores. Apply priority at startup and immediately when
 the user changes it, including during active optimization.
 
-Priority applies to the entire ImageTrim process, including its UI threads.
+Priority applies to the entire Crushimg process, including its UI threads.
 Current optimization runs in-process, so this also covers optimization work.
 There is no external-optimizer launch path to modify in this feature.
 
@@ -30,7 +30,7 @@ Windows process state.
 
 Read the machine's 64-bit registry view:
 
-- Key: `HKLM\SOFTWARE\Policies\ImageTrim`
+- Key: `HKLM\SOFTWARE\Policies\Crushimg`
 - Value name: `ProcessPriority`
 - Type: `REG_DWORD`
 - Value `0`: enforce Normal.
@@ -111,7 +111,7 @@ when the relevant condition is successfully resolved.
 ## Context and source
 
 Current optimization runs through `Task.Run` in
-`src\ImageOptimizer.Core\ImageOptimizationService.cs`. Settings use
+`src\Crushimg.Core\ImageOptimizationService.cs`. Settings use
 `SettingsStore` for packaged builds and `FileSettingsStore` for unpackaged
 builds.
 

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Crushimg (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Crushimg (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
