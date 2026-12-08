@@ -24,12 +24,11 @@
   <data name="WatchFolders.AutomationProperties.Name" xml:space="preserve"><value>Watched folders</value></data>
   <data name="RemoveWatchFolder.Content" xml:space="preserve"><value>Remove</value></data>
   <data name="WatchRemoveAutomationFormat" xml:space="preserve"><value>Remove watched folder {0} without deleting files</value></data>
-  <data name="WatchEnabled" xml:space="preserve"><value>Enabled</value></data>
   <data name="WatchWatching" xml:space="preserve"><value>Watching</value></data>
   <data name="WatchDisabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="WatchUnavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="WatchError" xml:space="preserve"><value>Error</value></data>
-  <data name="WatchActivityFormat" xml:space="preserve"><value>Queued: {0} | Processing: {1}</value></data>
+  <data name="WatchActivityFormat" xml:space="preserve"><value>Queued: {0} | Processing: {1} | Processed: {2}</value></data>
   <data name="WatchMonitoringGap" xml:space="preserve"><value>Monitoring was interrupted: {0}. Monitoring resumes automatically when possible, without processing missed images.</value></data>
   <data name="WatchFolderUnavailable" xml:space="preserve"><value>This watched folder is no longer available for changes.</value></data>
   <data name="SelectWatchFolder" xml:space="preserve"><value>Select a watched folder first.</value></data>

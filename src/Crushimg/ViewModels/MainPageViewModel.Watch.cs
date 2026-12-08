@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ImageOptimizer.Core;
 using ImageOptimizer.Services;
 
 namespace ImageOptimizer.ViewModels;
@@ -207,7 +208,8 @@ public sealed partial class MainPageViewModel
         {
             return;
         }
-        folder.Status = text("Watch" + status.State);
+        folder.Status = status.State is FolderMonitoringState.Watching or FolderMonitoringState.Disabled
+            ? "" : text("Watch" + status.State);
         folder.Detail = string.IsNullOrEmpty(status.Detail) ? "" :
             string.Format(System.Globalization.CultureInfo.CurrentCulture, text("WatchMonitoringGap"), status.Detail);
         DiscardWatchPending(path, onlyCancelled: status.State == FolderMonitoringState.Watching);
@@ -243,6 +245,20 @@ public sealed partial class MainPageViewModel
         }
         submission.IsProcessing = false;
         UpdateWatchCounts();
+    }
+
+    private void CountProcessedWatchSubmission(Submission submission)
+    {
+        if (!submission.IsProcessing || submission.ResultStatus == OptimizationStatus.Cancelled)
+        {
+            return;
+        }
+        WatchedFolder? folder = WatchedFolders.FirstOrDefault(item =>
+            string.Equals(item.Path, submission.WatchFolderPath, StringComparison.OrdinalIgnoreCase));
+        if (folder is not null)
+        {
+            folder.ProcessedCount++;
+        }
     }
 
     private void UpdateWatchCounts()

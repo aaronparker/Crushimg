@@ -212,19 +212,24 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Bind Path, Mode=OneTime}" TextWrapping="Wrap"
+                                        <Image Grid.RowSpan="3" Source="ms-appx:///Assets/fileicons/folder.png" Width="40" Height="40"
+                                               VerticalAlignment="Top" Stretch="Uniform"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind Path, Mode=OneTime}" TextWrapping="Wrap"
                                                    ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}"
                                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                        <StackPanel Grid.Row="1" Spacing="4">
+                                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                                             <TextBlock Text="{x:Bind Status, Mode=OneWay}" TextWrapping="Wrap"
+                                                       Visibility="{x:Bind local:MainPage.TextVisibility(Status), Mode=OneWay}"
                                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                             <TextBlock Text="{x:Bind Activity, Mode=OneWay}" TextWrapping="Wrap"
                                                        Style="{ThemeResource CaptionTextBlockStyle}" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12"
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12"
                                                     HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <TextBlock Text="{x:Bind EnabledLabel, Mode=OneWay}" VerticalAlignment="Center"
                                                        Style="{ThemeResource BodyTextBlockStyle}" />
@@ -235,13 +240,13 @@
                                                           AutomationProperties.AutomationId="WatchFolderToggle" />
                                         </StackPanel>
                                         <!-- Match the switch track's edge, excluding its built-in content gap. -->
-                                        <Button Grid.Row="1" Grid.Column="1" x:Uid="RemoveWatchFolder"
+                                        <Button Grid.Row="1" Grid.Column="2" x:Uid="RemoveWatchFolder"
                                                 HorizontalAlignment="Right" Margin="0,0,12,0"
                                                 Visibility="Collapsed"
                                                 Tag="{x:Bind}" Click="OnRemoveWatchFolder"
                                                 AutomationProperties.Name="{x:Bind RemoveAutomationName, Mode=OneTime}"
                                                 AutomationProperties.AutomationId="RemoveWatchFolder" />
-                                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{x:Bind Detail, Mode=OneWay}"
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind Detail, Mode=OneWay}"
                                                    Visibility="{x:Bind local:MainPage.TextVisibility(Detail), Mode=OneWay}"
                                                    TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" />
                                     </Grid>

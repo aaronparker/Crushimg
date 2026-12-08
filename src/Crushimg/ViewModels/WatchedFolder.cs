@@ -15,10 +15,10 @@ public sealed partial class WatchedFolder(string path, bool enabled, Func<string
     [NotifyPropertyChangedFor(nameof(EnabledLabel))]
     public partial bool IsEnabled { get; set; } = enabled;
 
-    public string EnabledLabel => text(IsEnabled ? "WatchEnabled" : "WatchDisabled");
+    public string EnabledLabel => text(IsEnabled ? "WatchWatching" : "WatchDisabled");
 
     [ObservableProperty]
-    public partial string Status { get; set; } = text(enabled ? "WatchUnavailable" : "WatchDisabled");
+    public partial string Status { get; set; } = enabled ? text("WatchUnavailable") : "";
 
     [ObservableProperty]
     public partial string Detail { get; set; } = "";
@@ -31,8 +31,12 @@ public sealed partial class WatchedFolder(string path, bool enabled, Func<string
     [NotifyPropertyChangedFor(nameof(Activity))]
     public partial int ProcessingCount { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Activity))]
+    public partial int ProcessedCount { get; set; }
+
     public string Activity => string.Format(CultureInfo.CurrentCulture, text("WatchActivityFormat"),
-        QueuedCount, ProcessingCount);
+        QueuedCount, ProcessingCount, ProcessedCount);
 
     public WatchedFolderSettings Settings => new(Path, IsEnabled);
 }

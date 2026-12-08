@@ -150,9 +150,14 @@ public sealed class SubmissionQueueTests
         Assert.AreEqual(new OutputOptions(true, "{name}-watch"), optimizer.Calls[1].Output);
         Assert.AreEqual(OptimizationPreset.HighQuality, optimizer.Calls[1].Preset);
         Assert.AreEqual(1, model.WatchedFolders[0].ProcessingCount);
+        Assert.AreEqual(0, model.WatchedFolders[0].ProcessedCount);
         optimizer.Complete();
         await model.WhenIdleAsync();
         Assert.AreEqual(0, model.WatchedFolders[0].ProcessingCount);
+        Assert.AreEqual(1, model.WatchedFolders[0].ProcessedCount);
+        Assert.AreEqual("Queued: 0 | Processing: 0 | Processed: 1", model.WatchedFolders[0].Activity);
+        model.ClearCompleted();
+        Assert.AreEqual(1, model.WatchedFolders[0].ProcessedCount);
         await model.StopAsync();
     }
 
@@ -180,6 +185,11 @@ public sealed class SubmissionQueueTests
         optimizer.Complete();
         await model.WhenIdleAsync();
         Assert.HasCount(2, optimizer.Calls);
+        Assert.AreEqual(1, folder.ProcessedCount);
+        Assert.AreEqual("WatchDisabled", folder.EnabledLabel);
+        await model.SetWatchedFolderEnabledAsync(folder, true);
+        Assert.AreEqual("WatchWatching", folder.EnabledLabel);
+        Assert.AreEqual(1, folder.ProcessedCount);
         await model.StopAsync();
     }
 
@@ -245,10 +255,32 @@ public sealed class SubmissionQueueTests
         model.Submit(["next.png"]);
         Assert.AreEqual("Failed", model.Submissions[0].Status);
         StringAssert.Contains(model.Submissions[0].Detail, "WatchReadinessTimeout");
+        Assert.AreEqual(0, model.WatchedFolders[0].ProcessedCount);
         Assert.HasCount(1, optimizer.Calls);
         optimizer.Complete();
         await model.WhenIdleAsync();
         Assert.AreEqual("Optimized", model.Submissions[1].Status);
+        await model.StopAsync();
+    }
+
+    [TestMethod]
+    public async Task WatchProcessedCountIncludesFailedAttemptsButNotCancelledWork()
+    {
+        using FolderWatchService watches = new();
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text, folderWatchService: watches);
+        string path = Path.GetFullPath("watched");
+        WatchedFolder folder = new(path, true, Text);
+        model.WatchedFolders.Add(folder);
+        model.SubmitWatchArrival(new(Path.Combine(path, "failed.png"), path, CancellationToken.None));
+        optimizer.Complete(new(OptimizationStatus.Failed, 100, 0, "Failed"));
+        await model.WhenIdleAsync();
+        Assert.AreEqual(1, folder.ProcessedCount);
+
+        model.SubmitWatchArrival(new(Path.Combine(path, "cancelled.png"), path, CancellationToken.None));
+        optimizer.Complete(new(OptimizationStatus.Cancelled, 0, 0, "Cancelled"));
+        await model.WhenIdleAsync();
+        Assert.AreEqual(1, folder.ProcessedCount);
         await model.StopAsync();
     }
 
@@ -749,6 +781,7 @@ public sealed class SubmissionQueueTests
         "RunAverageEmpty" => "—",
         "RunAverageFormat" => "{0:N1}%",
         "RunStatisticsFormat" => "Size reduction: {0} MB | Average: {1}",
+        "WatchActivityFormat" => "Queued: {0} | Processing: {1} | Processed: {2}",
         "ProcessingFormat" => "Processing {0}",
         "ErrorFormat" => "Error: {0}",
         "RecycleFailed" => "Could not recycle: {0}",

@@ -626,6 +626,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                     }
                 }
                 submission.IsCompleted = true;
+                CountProcessedWatchSubmission(submission);
                 FinishWatchSubmission(submission);
                 OnPropertyChanged(nameof(CanClearCompleted));
             }
