@@ -16,7 +16,7 @@
   <Identity
     Name="ImageOptimizer.Desktop"
     Publisher="CN=ImageOptimizer.Development"
-    Version="1.0.1.0" />
+    Version="1.0.2.0" />
 
   <mp:PhoneIdentity PhoneProductId="EF91867F-A56D-448F-AF28-A237A3834627" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
