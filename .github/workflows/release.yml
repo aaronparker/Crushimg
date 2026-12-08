@@ -75,6 +75,7 @@ jobs:
             --runtime win-${{ matrix.arch }} "-p:Platform=$env:PLATFORM" -p:WindowsPackageType=None `
             --output "publish/${{ matrix.arch }}" --nologo
           if ($LASTEXITCODE -ne 0) { throw "Publish failed" }
+          ./scripts/Test-PublishedAssets.ps1 -PublishDirectory "publish/${{ matrix.arch }}"
           Compress-Archive -Path "publish/${{ matrix.arch }}/*" -DestinationPath "out/Crushimg-${{ matrix.arch }}.zip"
 
       - uses: actions/upload-artifact@v4

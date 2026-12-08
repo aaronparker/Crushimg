@@ -27,6 +27,7 @@ foreach ($target in @(
     if ($LASTEXITCODE -ne 0) {
         throw "Unpackaged publish for $architecture failed with exit code $LASTEXITCODE."
     }
+    & (Join-Path $PSScriptRoot 'Test-PublishedAssets.ps1') -PublishDirectory $publish
 }
 
 Write-Host "Test variants: $output"
