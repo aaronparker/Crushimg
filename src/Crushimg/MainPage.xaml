@@ -279,9 +279,6 @@
                             <TextBlock x:Uid="SettingsHeading" Margin="0,0,0,12"
                                        Style="{ThemeResource TitleTextBlockStyle}"
                                        AutomationProperties.HeadingLevel="Level1" />
-                            <InfoBar Severity="Error" IsClosable="True" Closed="OnErrorClosed"
-                                     IsOpen="{x:Bind local:MainPage.HasText(ViewModel.Error), Mode=OneWay}"
-                                     Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
                             <TextBlock x:Uid="AppearanceHeading" Margin="0,8,0,4"
                                        Style="{ThemeResource BodyStrongTextBlockStyle}"
                                        AutomationProperties.HeadingLevel="Level2" />
