@@ -119,7 +119,7 @@
   <data name="AutoRecycleCard.Description" xml:space="preserve"><value>After saving a verified new file, move its original to the Recycle Bin, including for lossy optimization.</value></data>
   <data name="AutoRecycleToggle.AutomationProperties.Name" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
   <data name="AboutSection.Header" xml:space="preserve"><value>Crushimg</value></data>
-  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.1-alpha</value></data>
+  <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.2-alpha</value></data>
   <data name="AboutSection.AutomationProperties.Name" xml:space="preserve"><value>About Crushimg</value></data>
   <data name="PresetOptions.AutomationProperties.Name" xml:space="preserve"><value>Optimization level</value></data>
   <data name="PresetLossless.Content" xml:space="preserve"><value>Lossless (recommended)</value></data>
