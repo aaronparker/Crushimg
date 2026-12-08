@@ -2,6 +2,12 @@
 
 ![Crushimg logo](img/appicon/crushimg48.png)
 
+**Crushimg** (pronounced "crushing" or "chrush image", or whatever floats your boat), is built to solve my own personal image optimisation workflows on Windows. Crushimg is inspired by [ImageOptim](https://imageoptim.com/mac) on macOS, which I use daily.
+
+In building an app for Windows, I want to give it a first class UI while keeping the workflow as simple as possible. Additionally, Crushimg is intended to run on physical or virtual Windows, so it should behave itself in an enterprise environment too.
+
+## About
+
 Crushimg is a single-window, .NET 10 / WinUI 3 utility for lossless image optimization with Magick.NET. Optional lossy presets trade image fidelity for potentially smaller files.
 
 Drop PNG/APNG, JPEG/MPO or WebP files into the app, choose **Open files**, use File Explorer's **Open with > Crushimg**, or select files and choose **Optimize with Crushimg** from the Windows 11 context menu. Processing starts immediately.
