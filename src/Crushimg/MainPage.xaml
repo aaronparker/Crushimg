@@ -216,7 +216,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Image Grid.RowSpan="3" Source="ms-appx:///Assets/fileicons/folder.png" Width="40" Height="40"
+                                        <Image Grid.RowSpan="3" Source="{x:Bind IconPath, Mode=OneWay}" Width="40" Height="40"
                                                VerticalAlignment="Top" Stretch="Uniform"
                                                AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock Grid.Column="1" Text="{x:Bind Path, Mode=OneTime}" TextWrapping="Wrap"

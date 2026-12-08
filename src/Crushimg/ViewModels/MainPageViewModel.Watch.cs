@@ -23,8 +23,21 @@ public sealed partial class MainPageViewModel
     {
         DownloadsFolderPath = downloads is null ? null : FolderWatchService.NormalizePath(downloads);
         ScreenshotsFolderPath = screenshots is null ? null : FolderWatchService.NormalizePath(screenshots);
+        foreach (WatchedFolder folder in WatchedFolders)
+        {
+            UpdateWatchFolderIcon(folder);
+        }
         OnPropertyChanged(nameof(CanAddDownloadsFolder));
         OnPropertyChanged(nameof(CanAddScreenshotsFolder));
+    }
+
+    private void UpdateWatchFolderIcon(WatchedFolder folder)
+    {
+        folder.IconPath = string.Equals(folder.Path, DownloadsFolderPath, StringComparison.OrdinalIgnoreCase)
+            ? "ms-appx:///Assets/fileicons/downloads.png"
+            : string.Equals(folder.Path, ScreenshotsFolderPath, StringComparison.OrdinalIgnoreCase)
+                ? "ms-appx:///Assets/fileicons/screenshots.png"
+                : "ms-appx:///Assets/fileicons/folder.png";
     }
 
     private bool CanAddQuickFolder(string? path) => path is not null &&
@@ -98,6 +111,7 @@ public sealed partial class MainPageViewModel
             return existing;
         }
         WatchedFolder added = new(path, true, text);
+        UpdateWatchFolderIcon(added);
         settings.SaveWatchedFolders(WatchedFolders.Select(folder => folder.Settings).Append(added.Settings).ToArray());
         WatchedFolders.Add(added);
         await folderWatchService.ConfigureAsync(path, true);

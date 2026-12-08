@@ -104,19 +104,26 @@ public sealed class SubmissionQueueTests
         Assert.AreNotEqual(downloads, screenshots);
         settings.SaveWatchedFolders([new(screenshots, false)]);
         MainPageViewModel model = new(new ControlledOptimizer(), settings, Text, folderWatchService: watches);
+        Assert.AreEqual("ms-appx:///Assets/fileicons/folder.png", model.WatchedFolders[0].IconPath);
         model.SetQuickWatchFolders(downloads + Path.DirectorySeparatorChar, screenshots.ToUpperInvariant());
         Assert.IsTrue(model.CanAddDownloadsFolder);
         Assert.IsFalse(model.CanAddScreenshotsFolder);
+        Assert.AreEqual("ms-appx:///Assets/fileicons/screenshots.png", model.WatchedFolders[0].IconPath);
 
         List<string?> changes = [];
         model.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
         WatchedFolder added = (await model.AddWatchedFolderAsync(downloads))!;
+        Assert.AreEqual("ms-appx:///Assets/fileicons/downloads.png", added.IconPath);
         Assert.IsFalse(model.CanAddDownloadsFolder);
         CollectionAssert.Contains(changes, nameof(model.CanAddDownloadsFolder));
         Assert.HasCount(2, settings.LoadWatchedFolders());
         Assert.AreSame(added, await model.AddWatchedFolderAsync(downloads.ToUpperInvariant()));
         Assert.HasCount(2, model.WatchedFolders);
 
+        model.SetQuickWatchFolders(null, null);
+        Assert.AreEqual("ms-appx:///Assets/fileicons/folder.png", model.WatchedFolders[0].IconPath);
+        Assert.AreEqual("ms-appx:///Assets/fileicons/folder.png", added.IconPath);
+        model.SetQuickWatchFolders(downloads, screenshots);
         model.RemoveWatchedFolder(model.WatchedFolders[0]);
         Assert.IsTrue(model.CanAddScreenshotsFolder);
         model.RemoveWatchedFolder(added);

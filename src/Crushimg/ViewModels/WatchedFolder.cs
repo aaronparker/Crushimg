@@ -12,6 +12,9 @@ public sealed partial class WatchedFolder(string path, bool enabled, Func<string
         string.Format(CultureInfo.CurrentCulture, text("WatchRemoveAutomationFormat"), Path);
 
     [ObservableProperty]
+    public partial string IconPath { get; internal set; } = "ms-appx:///Assets/fileicons/folder.png";
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EnabledLabel))]
     public partial bool IsEnabled { get; set; } = enabled;
 
