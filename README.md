@@ -117,7 +117,7 @@ Build separate Release outputs for both architectures:
 
 The script prints its output directory, which must not already exist. It contains `Crushimg-x64.msix`, `Crushimg-arm64.msix`, and the `unpackaged-x64` and `unpackaged-arm64` publish directories. Each unpackaged directory is self-contained; copy the entire directory and launch its `Crushimg.exe`, not the executable alone. The unsigned MSIX packages require separate signing and certificate trust before normal installation; see the next section.
 
-Unpackaged settings remain stored separately from packaged settings in `%LOCALAPPDATA%\Image Trim\settings.json` so existing preferences are retained after the rename. Unpackaged builds do not register the MSIX-provided Explorer context menu or Open With associations. Test each architecture on an appropriate machine: x64 execution on ARM64 uses emulation and is not a substitute for native x64 testing.
+Unpackaged settings remain stored separately from packaged settings in `%LOCALAPPDATA%\Crushimg\settings.json` so existing preferences are retained after the rename. Unpackaged builds do not register the MSIX-provided Explorer context menu or Open With associations. Test each architecture on an appropriate machine: x64 execution on ARM64 uses emulation and is not a substitute for native x64 testing.
 
 ## Direct MSIX distribution
 

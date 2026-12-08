@@ -48,7 +48,7 @@ public partial class App : Application
 #if UNPACKAGED
                 .AddSingleton<ISettingsStore>(_ => new FileSettingsStore(
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "Image Trim", "settings.json"), Strings.Get))
+                        "Crushimg", "settings.json"), Strings.Get))
 #else
                 .AddSingleton<ISettingsStore, SettingsStore>()
 #endif
