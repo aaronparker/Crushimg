@@ -158,8 +158,13 @@
                     </StackPanel>
                     <CommandBar Grid.Row="1" Background="{x:Null}" DefaultLabelPosition="Right"
                                 HorizontalContentAlignment="Left">
-                        <AppBarButton x:Uid="AddWatchFolder" Icon="Add" Click="OnAddWatchFolder"
-                                      AutomationProperties.AutomationId="AddWatchFolder" />
+                        <AppBarButton x:Uid="AddWatchFolder" Click="OnAddWatchFolder"
+                                      AutomationProperties.AutomationId="AddWatchFolder">
+                            <AppBarButton.Icon>
+                                <FontIcon Glyph="&#xE8F4;"
+                                          FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                            </AppBarButton.Icon>
+                        </AppBarButton>
                     </CommandBar>
                     <Grid Grid.Row="2">
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
