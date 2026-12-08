@@ -12,7 +12,7 @@ The bottom activity line also shows the current run's total size reduction and a
 
 Each result includes a file-format icon. Select a row and right-click (or press Shift+F10) to open the resulting image in its default viewer or show it selected in File Explorer.
 
-![Crushimg main window](img/imagetrim.png)
+![Crushimg main window](img/crushimg.png)
 
 ## Requirements and support
 
@@ -27,7 +27,7 @@ Windows 11 x64 development execution, a native ARM64 packaged development launch
 
 The Images, Watch, Settings and About views share one window.
 
-![Crushimg main window](img/imagetrim-settings.png)
+![Crushimg main window](img/crushimg-settings.png)
 
 **Optimization level** defaults to Lossless. The **High quality** and **Smaller files** presets are lossy:
 
@@ -52,7 +52,7 @@ After processing finishes, **Delete originals** offers to move originals of succ
 
 Existing images, subfolders, edits, overwrites and images missed while monitoring is off are not processed. New copies, moves and completed temporary-file renames are eligible; generated Crushimg outputs are excluded to prevent loops. A file must become readable and stop changing for two seconds, within a two-minute readiness window, before optimization begins. A stalled arrival gets an explanatory failed result that can be retried from Images.
 
-![Crushimg main window](img/imagetrim-watch.png)
+![Crushimg main window](img/crushimg-watch.png)
 
 Automatic work shares the sequential queue with manual submissions and captures current settings on submission, **including replacement or recycling of originals when configured**. Watch shows each folder's monitoring status and queued/processing counts; detailed session results appear in Images. Disabling or removing a folder discards its pending automatic work but lets an already-running optimization finish. Unavailable folders remain listed and enabled and recover automatically. Monitoring gaps are reported visibly, and recovery starts fresh without catching up missed images.
 
