@@ -18,11 +18,24 @@ public sealed partial class Submission : ObservableObject
 
     public string Path { get; }
     public string Name => System.IO.Path.GetFileName(Path);
-    public string IconPath => System.IO.Path.GetExtension(Path).ToLowerInvariant() switch
+    public string IconPath => ResultStatus == OptimizationStatus.Failed
+        ? "ms-appx:///Assets/fileicons/broken.png"
+        : System.IO.Path.GetExtension(Path).ToLowerInvariant() switch
     {
-        ".png" or ".apng" => "ms-appx:///Assets/png.png",
-        ".jpg" or ".jpeg" or ".mpo" => "ms-appx:///Assets/jpeg.png",
-        _ => "ms-appx:///Assets/image.png"
+        ".7z" => "ms-appx:///Assets/fileicons/7z.png",
+        ".apng" => "ms-appx:///Assets/fileicons/apng.png",
+        ".dng" => "ms-appx:///Assets/fileicons/dng.png",
+        ".heic" or ".heif" => "ms-appx:///Assets/fileicons/heic.png",
+        ".jpg" or ".jpeg" or ".jfif" or ".mpo" => "ms-appx:///Assets/fileicons/jpeg.png",
+        ".png" => "ms-appx:///Assets/fileicons/png.png",
+        ".raw" or ".3fr" or ".ari" or ".arw" or ".bay" or ".cap" or ".cr2" or ".cr3" or
+        ".dcs" or ".dcr" or ".drf" or ".eip" or ".erf" or ".fff" or ".gpr" or ".iiq" or
+        ".k25" or ".kdc" or ".mdc" or ".mef" or ".mos" or ".mrw" or ".nef" or ".nrw" or
+        ".obm" or ".orf" or ".pef" or ".ptx" or ".rwl" or ".rw2" or ".rwz" or ".srf" or
+        ".sr2" or ".x3f" => "ms-appx:///Assets/fileicons/raw.png",
+        ".webp" => "ms-appx:///Assets/fileicons/image.png",
+        ".zip" => "ms-appx:///Assets/fileicons/zip.png",
+        _ => "ms-appx:///Assets/fileicons/file.png"
     };
     public MetadataPolicy MetadataPolicy { get; private set; }
     public OutputOptions OutputOptions { get; private set; }
@@ -46,6 +59,7 @@ public sealed partial class Submission : ObservableObject
         ResultSize = "-";
         Savings = "-";
         OutputPath = null;
+        ResultStatus = null;
         RecycleEvidence = null;
         IsCompleted = false;
         WatchFolderPath = null;
@@ -54,6 +68,12 @@ public sealed partial class Submission : ObservableObject
 
     [ObservableProperty]
     public partial string? OutputPath { get; set; }
+
+    [ObservableProperty]
+    public partial OptimizationStatus? ResultStatus { get; set; }
+
+    partial void OnResultStatusChanged(OptimizationStatus? value) => OnPropertyChanged(nameof(IconPath));
+
     public override string ToString() => Name;
 
     [ObservableProperty]

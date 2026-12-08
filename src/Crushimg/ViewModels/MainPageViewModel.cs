@@ -590,6 +590,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                 }
 
                 submission.Status = text(result.Status.ToString());
+                submission.ResultStatus = result.Status;
                 submission.Detail = string.Format(CultureInfo.CurrentCulture, text("PresetResultFormat"),
                     text("PresetResult" + submission.Preset), result.Detail);
                 submission.OutputPath = result.OutputPath;

@@ -8,6 +8,25 @@ namespace ImageOptimizer.App.Tests;
 public sealed class SubmissionQueueTests
 {
     [TestMethod]
+    public async Task FailedSubmissionUsesBrokenIconAndRetryRestoresFileIcon()
+    {
+        ControlledOptimizer optimizer = new();
+        MainPageViewModel model = new(optimizer, new MemorySettings(), Text);
+        model.Submit(["broken.png"]);
+        Assert.AreEqual("ms-appx:///Assets/fileicons/png.png", model.Submissions[0].IconPath);
+
+        optimizer.Complete(new(OptimizationStatus.Failed, 100, 100, "Unreadable"));
+        await model.WhenIdleAsync();
+        Assert.AreEqual("ms-appx:///Assets/fileicons/broken.png", model.Submissions[0].IconPath);
+
+        model.Retry();
+        Assert.AreEqual("ms-appx:///Assets/fileicons/png.png", model.Submissions[0].IconPath);
+        optimizer.Complete(new(OptimizationStatus.Failed, 100, 100, "Unreadable"));
+        await model.WhenIdleAsync();
+        await model.StopAsync();
+    }
+
+    [TestMethod]
     public async Task RunStatisticsCountSuccessfulOperationsAcrossRetryAndClear()
     {
         ControlledOptimizer optimizer = new();
@@ -275,13 +294,20 @@ public sealed class SubmissionQueueTests
 
     [TestMethod]
     [DataRow("image.PNG", "png.png")]
+    [DataRow("animation.apng", "apng.png")]
     [DataRow("image.jpg", "jpeg.png")]
     [DataRow("image.JPEG", "jpeg.png")]
+    [DataRow("photo.heic", "heic.png")]
+    [DataRow("photo.dng", "dng.png")]
+    [DataRow("camera.cr3", "raw.png")]
+    [DataRow("archive.7z", "7z.png")]
+    [DataRow("archive.zip", "zip.png")]
     [DataRow("image.WeBp", "image.png")]
+    [DataRow("unknown.bin", "file.png")]
     public void SubmissionsUseTheSuppliedFormatIcon(string path, string icon)
     {
         Submission submission = new(path, MetadataPolicy.Preserve, Text);
-        Assert.AreEqual("ms-appx:///Assets/" + icon, submission.IconPath);
+        Assert.AreEqual("ms-appx:///Assets/fileicons/" + icon, submission.IconPath);
     }
 
     [TestMethod]
