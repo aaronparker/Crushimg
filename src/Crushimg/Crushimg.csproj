@@ -48,12 +48,13 @@
     <Content Include="Assets\Square44x44Logo.scale-200.png" />
     <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" />
     <Content Include="Assets\Square44x44Logo.targetsize-48_altform-lightunplated.png" />
+    <Content Include="Assets\AppList.targetsize-*.png" />
     <Content Include="Assets\StoreLogo.png" />
     <Content Include="Assets\Wide310x150Logo.scale-200.png" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(WindowsPackageType)' == 'None'">
-    <Content Update="Assets\png.png;Assets\jpeg.png;Assets\image.png;Assets\Square44x44Logo.scale-200.png"
+    <Content Update="Assets\png.png;Assets\jpeg.png;Assets\image.png;Assets\Square44x44Logo.scale-200.png;Assets\AppList.targetsize-*.png"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
