@@ -20,7 +20,7 @@
   <data name="AddDownloadsFolder.AutomationProperties.Name" xml:space="preserve"><value>Add Downloads folder</value></data>
   <data name="AddScreenshotsFolder.Label" xml:space="preserve"><value>Add Screenshots folder</value></data>
   <data name="AddScreenshotsFolder.AutomationProperties.Name" xml:space="preserve"><value>Add Screenshots folder</value></data>
-  <data name="WatchEmptyHelp.Text" xml:space="preserve"><value>Add a folder to automatically optimize new PNG/APNG, JPEG/MPO and WebP images. Each folder starts enabled. Subfolders and existing images are not processed.</value></data>
+  <data name="WatchEmptyHelp.Text" xml:space="preserve"><value>Add a folder to automatically optimize new images. Subfolders and existing images are not processed.</value></data>
   <data name="WatchFolders.AutomationProperties.Name" xml:space="preserve"><value>Watched folders</value></data>
   <data name="RemoveWatchFolder.Content" xml:space="preserve"><value>Remove</value></data>
   <data name="WatchRemoveAutomationFormat" xml:space="preserve"><value>Remove watched folder {0} without deleting files</value></data>
@@ -38,7 +38,7 @@
   <data name="WatchReadinessTimeout" xml:space="preserve"><value>The image did not finish writing or become readable within two minutes. Retry from Images when the file is ready.</value></data>
   <data name="WatchPendingCancelled" xml:space="preserve"><value>Automatic work was discarded because monitoring stopped or the image was removed or renamed. The original was not replaced.</value></data>
   <data name="InvalidWatchedFolders" xml:space="preserve"><value>The saved watched folders are invalid. No folders were restored; add them again to save a valid configuration.</value></data>
-  <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG/APNG, JPEG/MPO or WebP files anywhere in this window, or open files to start immediately.</value></data>
+  <data name="DropHelp.Text" xml:space="preserve"><value>Drop PNG, JPEG or WebP files anywhere in this window, or open files to start immediately.</value></data>
   <data name="OpenFiles.Label" xml:space="preserve"><value>Open files</value></data>
   <data name="OpenFiles.AutomationProperties.Name" xml:space="preserve"><value>Open image files</value></data>
   <data name="ClearCompleted.Label" xml:space="preserve"><value>Clear completed</value></data>
@@ -116,7 +116,7 @@
   <data name="FilenameTemplateCard.Description" xml:space="preserve"><value>Use {name} for the original filename without its extension. Files are saved beside the original; existing names get a number and are never overwritten.</value></data>
   <data name="FilenameTemplateCard.AutomationProperties.Name" xml:space="preserve"><value>Filename template</value></data>
   <data name="AutoRecycleCard.Header" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
-  <data name="AutoRecycleCard.Description" xml:space="preserve"><value>After saving a verified new file, move its original to the Recycle Bin, including for lossy optimization. If Windows warns that a file cannot be recycled, cancel to keep it.</value></data>
+  <data name="AutoRecycleCard.Description" xml:space="preserve"><value>After saving a verified new file, move its original to the Recycle Bin, including for lossy optimization.</value></data>
   <data name="AutoRecycleToggle.AutomationProperties.Name" xml:space="preserve"><value>Automatically move originals to the Recycle Bin</value></data>
   <data name="AboutSection.Header" xml:space="preserve"><value>Crushimg</value></data>
   <data name="AboutSection.Description" xml:space="preserve"><value>Version 1.0.1-alpha</value></data>
