@@ -239,9 +239,17 @@
                                                           AutomationProperties.Name="{x:Bind Path, Mode=OneTime}"
                                                           AutomationProperties.AutomationId="WatchFolderToggle" />
                                         </StackPanel>
+                                        <!-- Reserve the same space when the action is hidden, including at larger text scales. -->
+                                        <Grid Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" Margin="0,0,12,0"
+                                              Opacity="0" IsHitTestVisible="False"
+                                              AutomationProperties.AccessibilityView="Raw">
+                                            <Button x:Uid="RemoveWatchFolder" FontSize="12" MinHeight="24" Padding="8,0"
+                                                    IsTabStop="False" />
+                                        </Grid>
                                         <!-- Match the switch track's edge, excluding its built-in content gap. -->
                                         <Button Grid.Row="1" Grid.Column="2" x:Uid="RemoveWatchFolder"
                                                 HorizontalAlignment="Right" Margin="0,0,12,0"
+                                                FontSize="12" MinHeight="24" Padding="8,0"
                                                 Visibility="Collapsed"
                                                 Tag="{x:Bind}" Click="OnRemoveWatchFolder"
                                                 AutomationProperties.Name="{x:Bind RemoveAutomationName, Mode=OneTime}"
