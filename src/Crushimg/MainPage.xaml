@@ -49,15 +49,35 @@
                              Message="{x:Bind ViewModel.Error, Mode=OneWay}" />
                     <CommandBar Grid.Row="1" Background="{x:Null}" DefaultLabelPosition="Right"
                                 HorizontalContentAlignment="Left">
+                        <CommandBar.Resources>
+                            <ResourceDictionary Source="SecondaryAppBarButtonResources.xaml" />
+                        </CommandBar.Resources>
                         <AppBarButton x:Uid="OpenFiles" Icon="OpenFile" Click="OnOpenFiles"
-                                      AutomationProperties.AutomationId="OpenFiles" />
+                                      Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                      Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorOnAccentDefaultBrush}"
+                                      BorderThickness="1"
+                                      AutomationProperties.AutomationId="OpenFiles">
+                            <AppBarButton.Resources>
+                                <ResourceDictionary Source="PrimaryAppBarButtonResources.xaml" />
+                            </AppBarButton.Resources>
+                        </AppBarButton>
                         <AppBarButton x:Uid="ClearCompleted" Icon="Clear" Click="OnClearCompleted"
+                                      Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                      BorderThickness="1"
                                       IsEnabled="{x:Bind ViewModel.CanClearCompleted, Mode=OneWay}"
                                       AutomationProperties.AutomationId="ClearCompleted" />
                         <AppBarButton x:Uid="Retry" Icon="Refresh" Click="OnRetry"
+                                      Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                      BorderThickness="1"
                                       IsEnabled="{x:Bind ViewModel.CanRetry, Mode=OneWay}"
                                       AutomationProperties.AutomationId="Retry" />
                         <AppBarButton x:Uid="DeleteOriginals" Icon="Delete" Click="OnDeleteOriginals"
+                                      Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                      BorderThickness="1"
                                       IsEnabled="{x:Bind ViewModel.CanDeleteOriginals, Mode=OneWay}"
                                       AutomationProperties.AutomationId="DeleteOriginals" />
                     </CommandBar>
@@ -160,17 +180,33 @@
                     </StackPanel>
                     <CommandBar Grid.Row="1" Background="{x:Null}" DefaultLabelPosition="Right"
                                 HorizontalContentAlignment="Left">
+                        <CommandBar.Resources>
+                            <ResourceDictionary Source="SecondaryAppBarButtonResources.xaml" />
+                        </CommandBar.Resources>
                         <AppBarButton x:Uid="AddWatchFolder" Click="OnAddWatchFolder"
+                                      Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                      Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorOnAccentDefaultBrush}"
+                                      BorderThickness="1"
                                       AutomationProperties.AutomationId="AddWatchFolder">
+                            <AppBarButton.Resources>
+                                <ResourceDictionary Source="PrimaryAppBarButtonResources.xaml" />
+                            </AppBarButton.Resources>
                             <AppBarButton.Icon>
                                 <FontIcon Glyph="&#xE8F4;"
                                           FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                             </AppBarButton.Icon>
                         </AppBarButton>
                         <AppBarButton x:Uid="AddDownloadsFolder" Icon="Download" Click="OnAddDownloadsFolder"
+                                      Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                      BorderThickness="1"
                                       IsEnabled="{x:Bind ViewModel.CanAddDownloadsFolder, Mode=OneWay}"
                                       AutomationProperties.AutomationId="AddDownloadsFolder" />
                         <AppBarButton x:Uid="AddScreenshotsFolder" Click="OnAddScreenshotsFolder"
+                                      Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                      BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                      BorderThickness="1"
                                       IsEnabled="{x:Bind ViewModel.CanAddScreenshotsFolder, Mode=OneWay}"
                                       AutomationProperties.AutomationId="AddScreenshotsFolder">
                             <AppBarButton.Icon>
