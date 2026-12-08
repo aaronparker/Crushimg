@@ -1,6 +1,6 @@
 # Crushimg
 
-![Crushimg logo](img/appicon/imagetrim48.png)
+![Crushimg logo](img/appicon/crushimg48.png)
 
 Crushimg is a single-window, .NET 10 / WinUI 3 utility for lossless image optimization with Magick.NET. Optional lossy presets trade image fidelity for potentially smaller files.
 
