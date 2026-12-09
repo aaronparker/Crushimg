@@ -2,7 +2,7 @@
 
 ![Crushimg logo](img/appicon/crushimg48.png)
 
-**Crushimg** (pronounced "crushing" or "chrush image", or whatever floats your boat), is built to solve my own personal image optimisation workflows on Windows. Crushimg is inspired by [ImageOptim](https://imageoptim.com/mac) on macOS, which I use daily.
+**Crushimg** (pronounced "crushing", "crush img" or "chrush image", or whatever floats your boat), is built to solve my own personal image optimisation workflows on Windows. Crushimg is inspired by [ImageOptim](https://imageoptim.com/mac) on macOS, which I use daily.
 
 In building an app for Windows, I want to give it a first class UI while keeping the workflow as simple as possible. Additionally, Crushimg is intended to run on physical or virtual Windows, so it should behave itself in an enterprise environment too.
 
