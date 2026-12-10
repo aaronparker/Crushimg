@@ -30,6 +30,12 @@
   <data name="Optimized" xml:space="preserve"><value>The verified lossless candidate was committed atomically.</value></data>
   <data name="OptimizedRemoval" xml:space="preserve"><value>The verified candidate was committed atomically. Metadata was stripped; colors or orientation may change.</value></data>
   <data name="SavedNew" xml:space="preserve"><value>Saved verified lossless image as {0}; the original was not changed.</value></data>
+  <data name="SavedNewAuxiliaryRemoved" xml:space="preserve"><value>Saved the primary image as {0}; an auxiliary gain map and metadata were removed. The original was not changed. HDR, colors or orientation may change.</value></data>
+  <data name="AuxiliaryRemoved" xml:space="preserve"><value>The primary image was saved; an auxiliary gain map and metadata were removed. HDR, colors or orientation may change.</value></data>
+  <data name="AuxiliaryPrimaryLossless" xml:space="preserve"><value>Lossless primary processing preserved the primary pixels.</value></data>
+  <data name="AuxiliaryPrimaryHighQuality" xml:space="preserve"><value>The primary was processed using the high-quality preset.</value></data>
+  <data name="AuxiliaryPrimarySmallerFiles" xml:space="preserve"><value>The primary was processed using the smaller-files preset.</value></data>
+  <data name="AuxiliaryRetained" xml:space="preserve"><value>Auxiliary images were retained because removal could not be verified under the selected metadata policy.</value></data>
   <data name="SavedNewRemoval" xml:space="preserve"><value>Saved verified image as {0}; the original was not changed. Metadata was stripped; colors or orientation may change.</value></data>
   <data name="RecycleSamePath" xml:space="preserve"><value>The original and optimized file have the same path.</value></data>
   <data name="RecycleOutputChanged" xml:space="preserve"><value>The optimized file has changed since it was saved.</value></data>

@@ -91,14 +91,25 @@
   <data name="OptimizationSection.Description" xml:space="preserve"><value>Change the level of image compression</value></data>
   <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>
   <data name="MetadataSection.Header" xml:space="preserve"><value>Metadata</value></data>
-  <data name="MetadataSection.Description" xml:space="preserve"><value>Preserving metadata is recommended. Essential animation and multi-image data is always kept; metadata inside secondary JPEG images is not removed.</value></data>
+  <data name="MetadataSection.Description" xml:space="preserve"><value>Preserving metadata is recommended. Animation is retained. Secondary JPEG images are retained unless gain-map removal is enabled; metadata inside retained images is not removed.</value></data>
   <data name="MetadataSection.AutomationProperties.Name" xml:space="preserve"><value>Metadata</value></data>
   <data name="PngMetadataCard.Header" xml:space="preserve"><value>Strip PNG metadata</value></data>
   <data name="PngMetadataCard.Description" xml:space="preserve"><value>Removes supported color profiles, gamma, DPI, text, EXIF and XMP from PNG/APNG files; transparency and animation are kept. Colors or orientation may change.</value></data>
   <data name="PngMetadataCard.AutomationProperties.Name" xml:space="preserve"><value>Strip PNG metadata</value></data>
   <data name="JpegMetadataCard.Header" xml:space="preserve"><value>Strip JPEG metadata</value></data>
-  <data name="JpegMetadataCard.Description" xml:space="preserve"><value>Removes supported EXIF (including GPS and orientation), XMP, color profiles and comments. Essential multi-image and auxiliary interpretation data is kept. Secondary JPEG images and their metadata remain unchanged; colors or orientation may change.</value></data>
+  <data name="JpegMetadataCard.Description" xml:space="preserve"><value>Removes supported EXIF (including GPS and orientation), XMP, color profiles and comments, including gain-map metadata. Secondary JPEG images and their metadata remain unchanged unless auxiliary removal is enabled; HDR, colors or orientation may change.</value></data>
   <data name="JpegMetadataCard.AutomationProperties.Name" xml:space="preserve"><value>Strip JPEG metadata</value></data>
+  <data name="AuxiliaryRemovalCard.Header" xml:space="preserve"><value>Remove recognised JPEG gain maps</value></data>
+  <data name="AuxiliaryRemovalCard.Description" xml:space="preserve"><value>With JPEG metadata stripping enabled, remove verified auxiliary gain maps. HDR information may be lost. Other secondary images are retained.</value></data>
+  <data name="AuxiliaryRemovalCard.AutomationProperties.Name" xml:space="preserve"><value>Remove recognised JPEG gain maps</value></data>
+  <data name="AuxiliaryRemovalToggle.OffContent" xml:space="preserve"><value>Off</value></data>
+  <data name="AuxiliaryRemovalToggle.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="AuxiliaryRemovalToggle.AutomationProperties.Name" xml:space="preserve"><value>Remove recognised JPEG gain maps</value></data>
+  <data name="AuxiliaryConfirmTitle" xml:space="preserve"><value>Remove auxiliary gain maps?</value></data>
+  <data name="AuxiliaryConfirmMessage" xml:space="preserve"><value>Removing a gain map can permanently discard HDR information when replacing originals. This setting applies to future submissions, including watched folders. New-file originals are not automatically recycled when a gain map is removed.</value></data>
+  <data name="AuxiliaryConfirmButton" xml:space="preserve"><value>Allow removal</value></data>
+  <data name="AuxiliaryConfirmationRequired" xml:space="preserve"><value>Confirm before enabling auxiliary removal.</value></data>
+  <data name="AuxiliaryOriginalRetained" xml:space="preserve"><value>The original was not automatically recycled because auxiliary data was removed.</value></data>
   <data name="OutputSection.Header" xml:space="preserve"><value>Output</value></data>
   <data name="OutputSection.Description" xml:space="preserve"><value>Save optimized images as new files</value></data>
   <data name="OutputSection.AutomationProperties.Name" xml:space="preserve"><value>Output</value></data>

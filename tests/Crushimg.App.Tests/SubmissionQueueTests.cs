@@ -175,8 +175,10 @@ public sealed class SubmissionQueueTests
         model.SaveMetadataOptions(false, true);
         model.SaveOutputOptions(true, "{name}-watch");
         model.SavePreset(OptimizationPreset.HighQuality);
+        model.SaveRemoveAuxiliaryImages(true, confirmed: true);
         WatchArrival arrival = new(Path.Combine(folder, "auto.jpg"), folder, CancellationToken.None);
         model.SubmitWatchArrival(arrival);
+        model.SaveRemoveAuxiliaryImages(false);
         model.SaveMetadataOptions(false, false);
         model.SavePreset(OptimizationPreset.Lossless);
         Assert.HasCount(1, optimizer.Calls);
@@ -185,7 +187,7 @@ public sealed class SubmissionQueueTests
         await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.AreEqual(arrival.Path, optimizer.Calls[1].Path);
         Assert.AreEqual(MetadataPolicy.RemoveNonessential, optimizer.Calls[1].Policy);
-        Assert.AreEqual(new OutputOptions(true, "{name}-watch"), optimizer.Calls[1].Output);
+        Assert.AreEqual(new OutputOptions(true, "{name}-watch", RemoveAuxiliaryImages: true), optimizer.Calls[1].Output);
         Assert.AreEqual(OptimizationPreset.HighQuality, optimizer.Calls[1].Preset);
         Assert.AreEqual(1, model.WatchedFolders[0].ProcessingCount);
         Assert.AreEqual(0, model.WatchedFolders[0].ProcessedCount);
@@ -574,6 +576,67 @@ public sealed class SubmissionQueueTests
         Assert.ThrowsExactly<IOException>(() => model.SaveOutputOptions(false, "{name}-other"));
         Assert.IsTrue(model.SaveAsNewFile);
         Assert.AreEqual("{name}-other", model.FilenameTemplate);
+    }
+
+    [TestMethod]
+    public async Task AuxiliaryRemovalRequiresConfirmationAndCapturesSetting()
+    {
+        ControlledOptimizer optimizer = new();
+        MemorySettings settings = new() { Output = new(true, OutputOptions.DefaultTemplate) };
+        MainPageViewModel model = new(optimizer, settings, Text);
+        Assert.ThrowsExactly<InvalidOperationException>(() => model.SaveRemoveAuxiliaryImages(true));
+        Assert.IsFalse(model.RemoveAuxiliaryImages);
+        model.SaveRemoveAuxiliaryImages(true, confirmed: true);
+        model.Submit(["first.jpg"]);
+        model.SaveRemoveAuxiliaryImages(false);
+        model.Submit(["second.jpg"]);
+        Assert.IsTrue(optimizer.Calls[0].Output!.RemoveAuxiliaryImages);
+        optimizer.Complete();
+        await optimizer.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.IsFalse(optimizer.Calls[1].Output!.RemoveAuxiliaryImages);
+        optimizer.Complete();
+        await model.WhenIdleAsync();
+
+        model.SaveRemoveAuxiliaryImages(true, confirmed: true);
+        model.SaveOutputOptions(false, OutputOptions.DefaultTemplate);
+        Assert.IsFalse(model.SaveAsNewFile);
+        Assert.IsTrue(settings.Output.RemoveAuxiliaryImages);
+    }
+
+    [TestMethod]
+    public void LossyReplacementStillRequiresConfirmationWithAuxiliaryRemovalEnabled()
+    {
+        MemorySettings settings = new() { Output = new(true, OutputOptions.DefaultTemplate) };
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        model.SaveRemoveAuxiliaryImages(true, confirmed: true);
+        model.SavePreset(OptimizationPreset.HighQuality);
+        Assert.ThrowsExactly<InvalidOperationException>(() => model.SaveOutputOptions(false, OutputOptions.DefaultTemplate));
+        model.SaveOutputOptions(false, OutputOptions.DefaultTemplate, confirmed: true);
+        Assert.IsFalse(model.SaveAsNewFile);
+        Assert.IsTrue(settings.Output.RemoveAuxiliaryImages);
+    }
+
+    [TestMethod]
+    public async Task AuxiliaryRemovalKeepsOriginalFromAutomaticRecyclingButAllowsManualRecycling()
+    {
+        ControlledOptimizer optimizer = new();
+        ControlledRecycler recycler = new();
+        MainPageViewModel model = new(optimizer,
+            new MemorySettings { Output = new(true, OutputOptions.DefaultTemplate, true, true) }, Text, recycler);
+        string path = Path.GetFullPath("gain-map.jpg");
+        model.Submit([path]);
+        optimizer.Complete(new(OptimizationStatus.Optimized, 100, 80, "Saved", path + ".new", Evidence(), true));
+        await model.WhenIdleAsync();
+        Assert.IsEmpty(recycler.Paths);
+        Assert.IsFalse(model.Submissions[0].OriginalRecycled);
+        StringAssert.Contains(model.Submissions[0].Detail, "AuxiliaryOriginalRetained");
+        Assert.IsTrue(model.CanDeleteOriginals);
+        Task deletion = model.DeleteOriginalsAsync(model.GetDeletableOriginals());
+        await recycler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        recycler.Complete();
+        await deletion;
+        CollectionAssert.AreEqual(new[] { path }, recycler.Paths);
+        Assert.IsTrue(model.Submissions[0].OriginalRecycled);
     }
 
     [TestMethod]

@@ -547,6 +547,71 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private async void OnAuxiliaryRemovalToggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle || confirmationOpen)
+        {
+            return;
+        }
+
+        bool requested = AuxiliaryRemovalToggle.IsOn;
+        if (requested == ViewModel.RemoveAuxiliaryImages)
+        {
+            return;
+        }
+
+        updatingToggle = true;
+        AuxiliaryRemovalToggle.IsOn = ViewModel.RemoveAuxiliaryImages;
+        updatingToggle = false;
+        try
+        {
+            if (requested && !await ConfirmAuxiliaryRemovalAsync())
+            {
+                return;
+            }
+
+            ViewModel.SaveRemoveAuxiliaryImages(requested, requested);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+        }
+        finally
+        {
+            updatingToggle = true;
+            AuxiliaryRemovalToggle.IsOn = ViewModel.RemoveAuxiliaryImages;
+            updatingToggle = false;
+        }
+    }
+
+    private async Task<bool> ConfirmAuxiliaryRemovalAsync()
+    {
+        confirmationOpen = true;
+        AuxiliaryRemovalToggle.IsEnabled = false;
+        SaveAsNewToggle.IsEnabled = false;
+        PresetOptions.IsEnabled = false;
+        try
+        {
+            ContentDialog dialog = new()
+            {
+                XamlRoot = XamlRoot,
+                Title = Strings.Get("AuxiliaryConfirmTitle"),
+                Content = Strings.Get("AuxiliaryConfirmMessage"),
+                PrimaryButtonText = Strings.Get("AuxiliaryConfirmButton"),
+                CloseButtonText = Strings.Get("CancelButton"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        finally
+        {
+            AuxiliaryRemovalToggle.IsEnabled = true;
+            SaveAsNewToggle.IsEnabled = true;
+            PresetOptions.IsEnabled = true;
+            confirmationOpen = false;
+        }
+    }
+
     private void OnAppThemeChanged(object sender, SelectionChangedEventArgs args)
     {
         if (!IsLoaded || updatingToggle || AppThemeOptions.SelectedIndex is < 0 or > 2)
@@ -651,9 +716,14 @@ public sealed partial class MainPage : Page
             return;
         }
 
+        bool requested = SaveAsNewToggle.IsOn;
+        if (requested == ViewModel.SaveAsNewFile)
+        {
+            return;
+        }
+
         try
         {
-            bool requested = SaveAsNewToggle.IsOn;
             updatingToggle = true;
             SaveAsNewToggle.IsOn = ViewModel.SaveAsNewFile;
             updatingToggle = false;

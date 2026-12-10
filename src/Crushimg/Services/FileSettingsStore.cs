@@ -184,7 +184,8 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
         if (value.SaveAsNewFile is bool saveAsNew && OutputOptions.IsValidTemplate(value.FilenameTemplate))
         {
-            return new OutputOptions(saveAsNew, value.FilenameTemplate!, value.AutomaticallyRecycleOriginals ?? false);
+            return new OutputOptions(saveAsNew, value.FilenameTemplate!, value.AutomaticallyRecycleOriginals ?? false,
+                value.RemoveAuxiliaryImages ?? false);
         }
 
         throw new InvalidDataException(text("InvalidOutputSettings"));
@@ -202,7 +203,8 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
         {
             SaveAsNewFile = options.SaveAsNewFile,
             FilenameTemplate = options.FilenameTemplate,
-            AutomaticallyRecycleOriginals = options.AutomaticallyRecycleOriginals
+            AutomaticallyRecycleOriginals = options.AutomaticallyRecycleOriginals,
+            RemoveAuxiliaryImages = options.RemoveAuxiliaryImages
         };
         Write(settings);
     }
@@ -345,6 +347,7 @@ internal sealed class FileOutputOptions
     public bool? SaveAsNewFile { get; set; }
     public string? FilenameTemplate { get; set; }
     public bool? AutomaticallyRecycleOriginals { get; set; }
+    public bool? RemoveAuxiliaryImages { get; set; }
 }
 
 internal sealed class FileWindowPlacement

@@ -191,9 +191,11 @@ public sealed class SettingsStore : ISettingsStore
         {
             object? recycle = composite.ContainsKey("AutomaticallyRecycleOriginals")
                 ? composite["AutomaticallyRecycleOriginals"] : false;
-            if (recycle is bool automaticallyRecycle)
+            object? removeAuxiliary = composite.ContainsKey("RemoveAuxiliaryImages")
+                ? composite["RemoveAuxiliaryImages"] : false;
+            if (recycle is bool automaticallyRecycle && removeAuxiliary is bool removeAuxiliaryImages)
             {
-                return new OutputOptions(saveAsNew, template, automaticallyRecycle);
+                return new OutputOptions(saveAsNew, template, automaticallyRecycle, removeAuxiliaryImages);
             }
         }
 
@@ -211,7 +213,8 @@ public sealed class SettingsStore : ISettingsStore
         {
             ["SaveAsNewFile"] = options.SaveAsNewFile,
             ["FilenameTemplate"] = options.FilenameTemplate,
-            ["AutomaticallyRecycleOriginals"] = options.AutomaticallyRecycleOriginals
+            ["AutomaticallyRecycleOriginals"] = options.AutomaticallyRecycleOriginals,
+            ["RemoveAuxiliaryImages"] = options.RemoveAuxiliaryImages
         };
         GetApplicationData().LocalSettings.Values[OutputKey] = composite;
     }

@@ -123,24 +123,56 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                     out byte[]? multiPictureCandidate, out OptimizationStatus failureStatus, out string failureDetail) ||
                     multiPictureCandidate is null)
                 {
-                    return Result(failureStatus, length, failureDetail);
+                    return AuxiliaryRetained(Result(failureStatus, length, failureDetail), outputOptions.RemoveAuxiliaryImages);
+                }
+
+                byte[]? singleImageCandidate = null;
+                bool auxiliaryRemoved = outputOptions.RemoveAuxiliaryImages &&
+                    MpfJpegOptimizer.TryRemoveGainMap(data, multiPictureCandidate, metadataPolicy, preset, cancellationToken,
+                        out singleImageCandidate);
+                if (auxiliaryRemoved)
+                {
+                    multiPictureCandidate = singleImageCandidate!;
                 }
 
                 if (multiPictureCandidate.Length >= data.Length)
                 {
-                    return Result(OptimizationStatus.NotSmaller, length,
-                        preset == OptimizationPreset.Lossless ? "NotSmaller" : "NotSmallerLossy");
+                    return AuxiliaryRetained(Result(OptimizationStatus.NotSmaller, length,
+                        preset == OptimizationPreset.Lossless ? "NotSmaller" : "NotSmallerLossy"),
+                        outputOptions.RemoveAuxiliaryImages);
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
+                OptimizationResult published;
                 if (outputOptions.SaveAsNewFile)
                 {
-                    return PublishNewFile(path, data, multiPictureCandidate, identity, metadataPolicy,
+                    published = PublishNewFile(path, data, multiPictureCandidate, identity, metadataPolicy,
                         outputOptions.FilenameTemplate, cancellationToken, preset);
                 }
+                else
+                {
+                    source.Dispose();
+                    published = Publish(path, data, multiPictureCandidate, identity, metadataPolicy, cancellationToken, preset);
+                }
 
-                source.Dispose();
-                return Publish(path, data, multiPictureCandidate, identity, metadataPolicy, cancellationToken, preset);
+                if (auxiliaryRemoved && published.Status == OptimizationStatus.Optimized)
+                {
+                    string primaryDetail = Messages.GetString(preset switch
+                    {
+                        OptimizationPreset.Lossless => "AuxiliaryPrimaryLossless",
+                        OptimizationPreset.HighQuality => "AuxiliaryPrimaryHighQuality",
+                        _ => "AuxiliaryPrimarySmallerFiles"
+                    })!;
+                    return published with
+                    {
+                        AuxiliaryImageRemoved = true,
+                        Detail = primaryDetail + " " + (outputOptions.SaveAsNewFile
+                            ? string.Format(Messages.GetString("SavedNewAuxiliaryRemoved")!, Path.GetFileName(published.OutputPath))
+                            : Messages.GetString("AuxiliaryRemoved")!)
+                    };
+                }
+
+                return AuxiliaryRetained(published, outputOptions.RemoveAuxiliaryImages);
             }
 
             if (webp && IsAnimatedWebP(data))
@@ -317,6 +349,10 @@ public sealed class ImageOptimizationService : IImageOptimizationService
                     image.Quality = 100;
                     candidate = image.ToByteArray(new WebPWriteDefines { Lossless = true, Exact = true, Method = 6 });
                 }
+                else if (!png)
+                {
+                    candidate = JpegLosslessOptimizer.Optimize(encodingInput, cancellationToken);
+                }
                 else
                 {
                     using MemoryStream output = new();
@@ -440,6 +476,9 @@ public sealed class ImageOptimizationService : IImageOptimizationService
 
     [DllImport("cldapi.dll")]
     private static extern uint CfGetPlaceholderStateFromAttributeTag(uint attributes, uint reparseTag);
+
+    private static OptimizationResult AuxiliaryRetained(OptimizationResult result, bool requested) =>
+        requested ? result with { Detail = result.Detail + " " + Messages.GetString("AuxiliaryRetained")! } : result;
 
     private OptimizationResult PublishNewFile(string path, byte[] original, byte[] candidate,
         TransactionalFileCommit.FileIdentity originalIdentity,

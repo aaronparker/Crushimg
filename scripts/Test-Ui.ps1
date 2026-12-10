@@ -226,6 +226,41 @@ public static class ImageOptimizerUiWindow
         Invoke-Ui @('invoke', 'OptimizationSection', '--action', 'expand')
         Invoke-Ui @('wait-for', 'PresetLossless', '-p', 'IsSelected', '--value', 'True', '-t', '3000')
     }
+    Test-Ui 'Gain-map removal confirmation appears only when enabled' {
+        Invoke-Ui @('invoke', 'Metadata', '--type', 'Button', '--action', 'expand')
+        Invoke-Ui @('scroll-into-view', 'AuxiliaryRemovalToggle')
+        Invoke-Ui @('wait-for', 'AuxiliaryRemovalToggle', '-p', 'ToggleState', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('invoke', 'AuxiliaryRemovalToggle', '--action', 'toggle')
+        Invoke-Ui @('wait-for', 'PrimaryButton', '-t', '3000')
+        Invoke-Ui @('invoke', 'CloseButton', '--type', 'Button')
+        Invoke-Ui @('wait-for', 'AuxiliaryRemovalToggle', '-p', 'ToggleState', '--value', 'Off', '-t', '3000')
+        Invoke-Ui @('invoke', 'AuxiliaryRemovalToggle', '--action', 'toggle')
+        Invoke-Ui @('wait-for', 'PrimaryButton', '-t', '3000')
+        Invoke-Ui @('invoke', 'PrimaryButton')
+        Start-Sleep -Seconds 2
+        $tree = Invoke-Ui @('inspect', '--interactive', '--json') | ConvertFrom-Json
+        function Get-DialogNodes($nodes) {
+            foreach ($node in $nodes) {
+                if ($node) { $node; Get-DialogNodes $node.children }
+            }
+        }
+        $nodes = @(Get-DialogNodes @($tree.windows | ForEach-Object { $_.elements }))
+        if (@($nodes | Where-Object { $_.automationId -eq 'PrimaryButton' -and $_.name -eq 'Allow removal' }).Count) {
+            throw 'Gain-map confirmation appeared again after accepting it.'
+        }
+        Invoke-Ui @('wait-for', 'AuxiliaryRemovalToggle', '-p', 'ToggleState', '--value', 'On', '-t', '3000')
+        Invoke-Ui @('invoke', 'SaveAsNewToggle', '--action', 'toggle-on')
+        Invoke-Ui @('scroll-into-view', 'SaveAsNewToggle')
+        Invoke-Ui @('click', 'SaveAsNewToggle')
+        Invoke-Ui @('wait-for', 'SaveAsNewToggle', '-p', 'ToggleState', '--value', 'Off', '-t', '3000')
+        Start-Sleep -Seconds 2
+        $tree = Invoke-Ui @('inspect', '--interactive', '--json') | ConvertFrom-Json
+        $nodes = @(Get-DialogNodes @($tree.windows | ForEach-Object { $_.elements }))
+        if (@($nodes | Where-Object { $_.automationId -eq 'PrimaryButton' -and $_.name -eq 'Allow removal' }).Count) {
+            throw 'Switching to replacement unexpectedly requested gain-map confirmation.'
+        }
+        Invoke-Ui @('invoke', 'AuxiliaryRemovalToggle', '--action', 'toggle-off')
+    }
     Test-Ui 'Picker submits immediately and reports sizes' {
         Invoke-Ui @('invoke', 'FilesNavigation')
         Invoke-Ui @('invoke', 'OpenFiles')

@@ -50,7 +50,7 @@ To save a verified, smaller image beside the original instead of replacing it, e
 
 The saved settings are captured when each file is submitted, so changing settings does not affect queued or active work. Results are not persisted.
 
-After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths. Alternatively, enable **Automatically move originals to the Recycle Bin** in Output settings. Changed originals or optimized files are skipped.
+After processing finishes, **Delete originals** offers to move originals of successful new-file results to the Recycle Bin. The confirmation lists the paths. Alternatively, enable **Automatically move originals to the Recycle Bin** in Output settings. Changed originals or optimized files are skipped. When a gain map was removed, the original is not automatically recycled but remains eligible for the confirmed manual action.
 
 ### Watch
 
@@ -66,11 +66,11 @@ Automatic work shares the sequential queue with manual submissions and captures 
 
 PNG/APNG stripping removes supported ancillary metadata including color profiles, DPI, text, EXIF and XMP, while retaining transparency and animation structure.
 
-JPEG stripping removes supported comments and application metadata including EXIF, GPS, XMP and ICC profiles, while retaining markers needed for decoding, multi-image relationships and auxiliary-image interpretation. Secondary JPEG images and their embedded metadata remain unchanged: stripping does not promise complete removal of personal metadata from a multi-image file. Stripping can change colors, orientation and other display properties.
+JPEG stripping removes supported comments and application metadata including EXIF, GPS, XMP, ICC profiles and gain-map metadata, while retaining markers needed for decoding and multi-image relationships. Secondary JPEG images and their embedded metadata remain unchanged unless gain-map removal is enabled: stripping does not promise complete removal of personal metadata from a multi-image file. Stripping can change HDR rendering, colors, orientation and other display properties.
 
 Upgrades migrate a previously enabled shared metadata-removal setting to both the PNG/APNG and JPEG options.
 
-Supported APNG and animated WebP files retain all frames, timing, looping, blend/disposal controls and any separate APNG still-image fallback. MPF JPEG/MPO containers retain their image relationships and secondary images byte-for-byte; only the primary JPEG is optimized, including under lossy presets. These paths use the bundled codecs without an external FFmpeg installation. Unsupported or unverifiable variants remain unchanged rather than being flattened to a single image.
+Supported APNG and animated WebP files retain all frames, timing, looping, blend/disposal controls and any separate APNG still-image fallback. By default, MPF JPEG/MPO containers retain their image relationships and secondary images byte-for-byte; only the primary JPEG is optimized. The separately confirmed **Remove recognised JPEG gain maps** setting can remove an identified ISO gain map when JPEG metadata stripping is enabled. Switching to replacement does not repeat that confirmation. This may remove HDR information, including when the primary pixels are lossless. Unknown or unverifiable images are retained and the result explains when removal was skipped. These paths use the bundled codecs without an external FFmpeg installation.
 
 Files with no eligible records when stripping is enabled, unfamiliar unsafe structures, and inputs above 32 MiB or 40 million pixels per image are left unchanged with an explanation. Multi-frame/multi-image files also have a 40-million-pixel aggregate budget across all frames and images, including fallback and secondary images. This conservative budget can exclude long or high-resolution animations; large images can still require substantial memory during optimization and verification.
 

@@ -384,6 +384,12 @@
                                                       Toggled="OnMetadataToggled"
                                                       AutomationProperties.AutomationId="JpegMetadataToggle" />
                                     </controls:SettingsCard>
+                                    <controls:SettingsCard x:Uid="AuxiliaryRemovalCard" Padding="58,16,44,16">
+                                        <ToggleSwitch x:Name="AuxiliaryRemovalToggle" x:Uid="AuxiliaryRemovalToggle"
+                                                      IsOn="{x:Bind ViewModel.RemoveAuxiliaryImages, Mode=OneWay}"
+                                                      Toggled="OnAuxiliaryRemovalToggled"
+                                                      AutomationProperties.AutomationId="AuxiliaryRemovalToggle" />
+                                    </controls:SettingsCard>
                                 </controls:SettingsExpander.Items>
                             </controls:SettingsExpander>
                             <controls:SettingsExpander x:Uid="OutputSection"
@@ -427,7 +433,7 @@
                             </controls:SettingsExpander>
                             <controls:SettingsCard x:Uid="MinimizeOnCloseCard">
                                 <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xEF2C;"
+                                    <FontIcon Glyph="&#xE711;"
                                               FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                                 </controls:SettingsCard.HeaderIcon>
                                 <ToggleSwitch x:Name="MinimizeOnCloseToggle" x:Uid="MinimizeOnCloseToggle"

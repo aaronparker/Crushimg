@@ -734,6 +734,153 @@ public sealed class ImageOptimizationServiceTests
     }
 
     [TestMethod]
+    [DataRow(OptimizationPreset.Lossless)]
+    [DataRow(OptimizationPreset.HighQuality)]
+    [DataRow(OptimizationPreset.SmallerFiles)]
+    public async Task RecognizedGainMapIsRemovedOnlyWhenRequestedAndMetadataIsStripped(OptimizationPreset preset)
+    {
+        string path = Path.Combine(directory, "gain-map.jpg");
+        byte[] primary = AddIsoGainMapMarker(CreateRandomJpeg(256, 256, 1729), true);
+        byte[] secondary = AddIsoGainMapMarker(CreateJpeg(MagickColors.Gray, 48, 48), false);
+        byte[] before = CreateMpfJpeg(primary, secondary);
+        File.WriteAllBytes(path, before);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized", RemoveAuxiliaryImages: true), preset);
+
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsTrue(result.AuxiliaryImageRemoved);
+        StringAssert.Contains(result.Detail, preset switch
+        {
+            OptimizationPreset.Lossless => "primary pixels",
+            OptimizationPreset.HighQuality => "high-quality preset",
+            _ => "smaller-files preset"
+        });
+        StringAssert.Contains(result.Detail, "gain map");
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsFalse(MpfJpegOptimizer.HasMpf(candidate));
+        Assert.IsTrue(CandidateVerifier.Verify(primary, candidate, ImageFormat.Jpeg,
+            MetadataPolicy.RemoveNonessential, CancellationToken.None, preset).Accepted);
+        CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+    }
+
+    [TestMethod]
+    public async Task GainMapIsRetainedByDefaultWhenMetadataIsStripped()
+    {
+        string path = Path.Combine(directory, "default-gain-map.jpg");
+        byte[] secondary = AddIsoGainMapMarker(CreateJpeg(MagickColors.Gray, 48, 48), false);
+        byte[] before = CreateMpfJpeg(AddIsoGainMapMarker(CreateRandomJpeg(256, 256, 1729), true), secondary);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized"));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsFalse(result.AuxiliaryImageRemoved);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task DuplicateGainMapMarkersDoNotAuthorizeRemoval(bool duplicatePrimary)
+    {
+        string path = Path.Combine(directory, "duplicate-gain-map.jpg");
+        byte[] primary = AddIsoGainMapMarker(CreateRandomJpeg(256, 256, 1729), true);
+        byte[] secondary = AddIsoGainMapMarker(CreateJpeg(MagickColors.Gray, 48, 48), false);
+        if (duplicatePrimary)
+        {
+            primary = AddIsoGainMapMarker(primary, true);
+        }
+        else
+        {
+            secondary = AddIsoGainMapMarker(secondary, false);
+        }
+
+        File.WriteAllBytes(path, CreateMpfJpeg(primary, secondary));
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized", RemoveAuxiliaryImages: true));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsFalse(result.AuxiliaryImageRemoved);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+    }
+
+    [TestMethod]
+    public async Task GainMapIsRetainedWhenMetadataMustBePreserved()
+    {
+        string path = Path.Combine(directory, "preserved-gain-map.jpg");
+        byte[] secondary = AddIsoGainMapMarker(CreateJpeg(MagickColors.Gray, 48, 48), false);
+        byte[] before = CreateMpfJpeg(AddIsoGainMapMarker(CreateRandomJpeg(256, 256, 1729), true), secondary);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized", RemoveAuxiliaryImages: true));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsFalse(result.AuxiliaryImageRemoved);
+        StringAssert.Contains(result.Detail, "retained");
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+    }
+
+    [TestMethod]
+    public async Task InvalidGainMapMetadataDoesNotAuthorizeRemovingSecondary()
+    {
+        string path = Path.Combine(directory, "invalid-gain-map.jpg");
+        byte[] secondary = AddIsoGainMapMarker(CreateJpeg(MagickColors.Gray, 48, 48), false);
+        secondary[6 + Encoding.ASCII.GetByteCount("urn:iso:std:iso:ts:21496:-1\0") + 4] = 1;
+        byte[] before = CreateMpfJpeg(AddIsoGainMapMarker(CreateRandomJpeg(256, 256, 1729), true), secondary);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized", RemoveAuxiliaryImages: true));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsFalse(result.AuxiliaryImageRemoved);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+    }
+
+    [TestMethod]
+    public async Task UnidentifiedSecondaryIsRetainedWhenRemovalIsRequested()
+    {
+        string path = Path.Combine(directory, "unknown-secondary.jpg");
+        byte[] secondary = CreateJpeg(MagickColors.Gray, 48, 48);
+        byte[] before = CreateMpfJpeg(CreateRandomJpeg(256, 256, 1729, "comment"), secondary);
+        File.WriteAllBytes(path, before);
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.RemoveNonessential,
+            CancellationToken.None, new OutputOptions(true, "{name}-optimized", RemoveAuxiliaryImages: true));
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        Assert.IsFalse(result.AuxiliaryImageRemoved);
+        StringAssert.Contains(result.Detail, "retained");
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task LosslessJpegPreservesExtendedJfifAndOptimizesPrimary(bool multiPicture)
+    {
+        string path = Path.Combine(directory, "extended-jfif.jpg");
+        byte[] primary = WithExtendedJfifAndApplicationSegments(CreateRandomJpeg(256, 256, 1729));
+        byte[] secondary = CreateJpeg(MagickColors.Gray, 48, 48);
+        byte[] before = multiPicture ? CreateMpfJpeg(primary, secondary) : primary;
+        File.WriteAllBytes(path, before);
+
+        OptimizationResult result = await service.OptimizeAsync(path, MetadataPolicy.Preserve, CancellationToken.None,
+            new OutputOptions(true, "{name}-optimized"), OptimizationPreset.Lossless);
+
+        Assert.AreEqual(OptimizationStatus.Optimized, result.Status, result.Detail);
+        byte[] candidate = File.ReadAllBytes(result.OutputPath!);
+        Assert.IsTrue(candidate.Length < before.Length);
+        if (multiPicture)
+        {
+            CollectionAssert.AreEqual(secondary, candidate.AsSpan(candidate.Length - secondary.Length).ToArray());
+        }
+        else
+        {
+            Assert.IsTrue(CandidateVerifier.Verify(before, candidate, ImageFormat.Jpeg, MetadataPolicy.Preserve).Accepted);
+        }
+    }
+
+    [TestMethod]
     public async Task MpfJpegOptimizesPrimaryAndPreservesSecondaryImageBytes()
     {
         string path = Path.Combine(directory, "multi-picture.jpg");
@@ -1027,6 +1174,46 @@ public sealed class ImageOptimizationServiceTests
         }
 
         return types.ToArray();
+    }
+
+    private static byte[] AddIsoGainMapMarker(byte[] jpeg, bool primary)
+    {
+        byte[] signature = Encoding.ASCII.GetBytes("urn:iso:std:iso:ts:21496:-1\0");
+        byte[] metadata = new byte[primary ? 4 : 61];
+        if (!primary)
+        {
+            for (int position = 9; position < metadata.Length; position += 8)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(metadata.AsSpan(position, 4), 1);
+            }
+            BinaryPrimitives.WriteUInt32BigEndian(metadata.AsSpan(37, 4), 1);
+        }
+
+        using MemoryStream output = new();
+        output.Write(jpeg.AsSpan(0, 2));
+        output.WriteByte(0xff);
+        output.WriteByte(0xe2);
+        byte[] length = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(length, checked((ushort)(2 + signature.Length + metadata.Length)));
+        output.Write(length);
+        output.Write(signature);
+        output.Write(metadata);
+        output.Write(jpeg.AsSpan(2));
+        return output.ToArray();
+    }
+
+    private static byte[] WithExtendedJfifAndApplicationSegments(byte[] jpeg)
+    {
+        Assert.IsTrue(jpeg.AsSpan(2, 4).SequenceEqual(new byte[] { 0xff, 0xe0, 0, 16 }));
+        using MemoryStream output = new();
+        output.Write(jpeg.AsSpan(0, 4));
+        output.Write(new byte[] { 0, 20 });
+        output.Write(jpeg.AsSpan(6, 14));
+        output.Write(new byte[] { 1, 2, 3, 4 });
+        output.Write(new byte[] { 0xff, 0xe2, 0, 8, 1, 2, 3, 4, 5, 6 });
+        output.Write(new byte[] { 0xff, 0xe2, 0, 8, 7, 8, 9, 10, 11, 12 });
+        output.Write(jpeg.AsSpan(20));
+        return output.ToArray();
     }
 
     private static byte[] CreateRandomJpeg(uint width, uint height, uint seed, string? comment = null)

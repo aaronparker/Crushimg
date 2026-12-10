@@ -11,6 +11,168 @@ internal static class MpfJpegOptimizer
         return TryReadJpeg(data, out JpegLayout layout) && layout.MpfSegmentOffset >= 0;
     }
 
+    internal static bool TryRemoveGainMap(byte[] original, byte[] optimized, MetadataPolicy policy,
+        OptimizationPreset preset, CancellationToken cancellationToken, out byte[]? candidate)
+    {
+        candidate = null;
+        if (policy != MetadataPolicy.RemoveNonessential ||
+            !TryParse(original, out MpfContainer? source) || source is null ||
+            !TryParse(optimized, out MpfContainer? result) || result is null ||
+            source.Images.Count != 2 || result.Images.Count != 2 ||
+            source.Images[1].Start != source.Images[0].Bytes.Length ||
+            source.Images[1].Start + source.Images[1].Bytes.Length != original.Length ||
+            source.Images[0].Entry.Attributes != 0x00030000 || source.Images[1].Entry.Attributes != 0 ||
+            source.Images.Any(image => image.Entry.Dependency1 != 0 || image.Entry.Dependency2 != 0) ||
+            !SameIndexStructure(source, result) || !SecondaryBytesMatch(source, result) ||
+            !HasIsoGainMapMetadata(source.Images[0].Bytes, primary: true) ||
+            !HasIsoGainMapMetadata(source.Images[1].Bytes, primary: false))
+        {
+            return false;
+        }
+
+        byte[] sourcePrimary = RemoveMpfSegment(source.Images[0].Bytes, source.MpfSegmentOffset, source.MpfSegmentLength);
+        byte[] resultPrimary = RemoveMpfSegment(result.Images[0].Bytes, result.MpfSegmentOffset, result.MpfSegmentLength);
+        CandidateVerificationResult verification = CandidateVerifier.Verify(sourcePrimary, resultPrimary, ImageFormat.Jpeg,
+            policy, cancellationToken, preset);
+        if (!verification.Accepted || resultPrimary.Length >= original.Length)
+        {
+            return false;
+        }
+
+        candidate = resultPrimary;
+        return true;
+    }
+
+    private static bool HasIsoGainMapMetadata(byte[] jpeg, bool primary)
+    {
+        ReadOnlySpan<byte> signature = "urn:iso:std:iso:ts:21496:-1\0"u8;
+        int position = 2;
+        int count = 0;
+        bool inScan = false;
+        while (position < jpeg.Length)
+        {
+            if (inScan)
+            {
+                while (position < jpeg.Length && jpeg[position] != 0xff)
+                {
+                    position++;
+                }
+            }
+
+            if (position >= jpeg.Length)
+            {
+                return false;
+            }
+            if (jpeg[position++] != 0xff)
+            {
+                return false;
+            }
+
+            while (position < jpeg.Length && jpeg[position] == 0xff)
+            {
+                position++;
+            }
+
+            if (position >= jpeg.Length)
+            {
+                return false;
+            }
+
+            byte marker = jpeg[position++];
+            if (inScan && (marker == 0 || marker is >= 0xd0 and <= 0xd7))
+            {
+                continue;
+            }
+
+            inScan = false;
+            if (marker == 0xd9)
+            {
+                return count == 1 && position == jpeg.Length;
+            }
+
+            if (position > jpeg.Length - 2)
+            {
+                return false;
+            }
+
+            int length = BinaryPrimitives.ReadUInt16BigEndian(jpeg.AsSpan(position, 2));
+            if (length < 2 || length > jpeg.Length - position)
+            {
+                return false;
+            }
+
+            ReadOnlySpan<byte> payload = jpeg.AsSpan(position + 2, length - 2);
+            if (marker == 0xe2 && payload.StartsWith(signature))
+            {
+                count++;
+                ReadOnlySpan<byte> metadata = payload[signature.Length..];
+                if (primary)
+                {
+                    if (metadata.Length != 4 || !metadata.SequenceEqual(new byte[4]))
+                    {
+                        return false;
+                    }
+                }
+                else if (!IsSupportedGainMapMetadata(metadata))
+                {
+                    return false;
+                }
+            }
+
+            position += length;
+            inScan = marker == 0xda;
+        }
+
+        return false;
+    }
+
+    private static bool IsSupportedGainMapMetadata(ReadOnlySpan<byte> metadata)
+    {
+        if (metadata.Length < 5 || BinaryPrimitives.ReadUInt16BigEndian(metadata) != 0 ||
+            BinaryPrimitives.ReadUInt16BigEndian(metadata[2..]) != 0 || (metadata[4] & ~0xc0) != 0)
+        {
+            return false;
+        }
+
+        int channels = (metadata[4] & 0x80) != 0 ? 3 : 1;
+        if (metadata.Length != 21 + channels * 40)
+        {
+            return false;
+        }
+
+        for (int position = 9; position < metadata.Length; position += 8)
+        {
+            if (BinaryPrimitives.ReadUInt32BigEndian(metadata.Slice(position, 4)) == 0)
+            {
+                return false;
+            }
+        }
+
+        ulong baseHeadroom = (ulong)BinaryPrimitives.ReadUInt32BigEndian(metadata[5..]) *
+            BinaryPrimitives.ReadUInt32BigEndian(metadata[17..]);
+        ulong alternateHeadroom = (ulong)BinaryPrimitives.ReadUInt32BigEndian(metadata[13..]) *
+            BinaryPrimitives.ReadUInt32BigEndian(metadata[9..]);
+        if (baseHeadroom > alternateHeadroom)
+        {
+            return false;
+        }
+
+        for (int channel = 0; channel < channels; channel++)
+        {
+            int offset = 21 + channel * 40;
+            long minimum = (long)BinaryPrimitives.ReadInt32BigEndian(metadata[offset..]) *
+                BinaryPrimitives.ReadUInt32BigEndian(metadata[(offset + 12)..]);
+            long maximum = (long)BinaryPrimitives.ReadInt32BigEndian(metadata[(offset + 8)..]) *
+                BinaryPrimitives.ReadUInt32BigEndian(metadata[(offset + 4)..]);
+            if (minimum > maximum || BinaryPrimitives.ReadUInt32BigEndian(metadata[(offset + 16)..]) == 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     internal static bool TryOptimize(byte[] original, MetadataPolicy policy, OptimizationPreset preset,
         CancellationToken cancellationToken, out byte[]? candidate, out OptimizationStatus failureStatus, out string failureDetail)
     {
@@ -61,7 +223,9 @@ internal static class MpfJpegOptimizer
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        byte[] encodedPrimary = EncodeJpeg(encodingInput, preset);
+        byte[] encodedPrimary = preset == OptimizationPreset.Lossless
+            ? JpegLosslessOptimizer.Optimize(encodingInput, cancellationToken)
+            : EncodeJpeg(encodingInput, preset);
         CandidateVerificationResult verification = CandidateVerifier.Verify(encodingInput, encodedPrimary,
             ImageFormat.Jpeg, MetadataPolicy.Preserve, cancellationToken, preset);
         if (!verification.Accepted)

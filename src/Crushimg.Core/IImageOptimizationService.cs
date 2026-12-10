@@ -30,9 +30,11 @@ public sealed record OptimizationResult(
     long ResultBytes,
     string Detail,
     string? OutputPath = null,
-    RecycleEvidence? RecycleEvidence = null);
+    RecycleEvidence? RecycleEvidence = null,
+    bool AuxiliaryImageRemoved = false);
 
-public sealed record OutputOptions(bool SaveAsNewFile, string FilenameTemplate, bool AutomaticallyRecycleOriginals = false)
+public sealed record OutputOptions(bool SaveAsNewFile, string FilenameTemplate, bool AutomaticallyRecycleOriginals = false,
+    bool RemoveAuxiliaryImages = false)
 {
     public const string DefaultTemplate = "{name}-optimized";
     public static OutputOptions Default { get; } = new(false, DefaultTemplate);
