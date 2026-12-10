@@ -17,6 +17,18 @@ public sealed partial class MainWindow : Window
     private WindowPlacement placement = null!;
     private bool closing;
     private bool safeToClose;
+    private bool closeButtonPressed;
+    private readonly WindowSubclassProc windowSubclass;
+    private readonly nint windowHandle;
+    private bool subclassInstalled;
+
+    private const uint NonClientLeftButtonDown = 0x00A1;
+    private const uint NonClientLeftButtonUp = 0x00A2;
+    private const uint LeftButtonDown = 0x0201;
+    private const uint LeftButtonUp = 0x0202;
+    private const uint CancelMode = 0x001F;
+    private const uint CaptureChanged = 0x0215;
+    private const nuint CloseButtonHit = 20;
 
     public MainPage Page { get; }
 
@@ -25,6 +37,19 @@ public sealed partial class MainWindow : Window
         Page = page;
         this.settings = settings;
         InitializeComponent();
+        windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        windowSubclass = OnWindowMessage;
+        if (Page.ViewModel.MinimizeOnClose)
+        {
+            try
+            {
+                EnsureMinimizeOnCloseAvailable();
+            }
+            catch (InvalidOperationException exception)
+            {
+                Page.ViewModel.ReportError(exception);
+            }
+        }
         accessibility = ThemeSettings.CreateForWindowId(AppWindow.Id);
         Title = Strings.Get("AppTitle");
         ExtendsContentIntoTitleBar = true;
@@ -195,11 +220,84 @@ public sealed partial class MainWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        if (subclassInstalled)
+        {
+            if (!RemoveWindowSubclass(windowHandle, windowSubclass, 1))
+            {
+                System.Diagnostics.Trace.TraceError("Could not remove the window close-button handler.");
+            }
+            subclassInstalled = false;
+        }
         accessibility.Changed -= OnHighContrastChanged;
         AppWindow.Changed -= OnWindowChanged;
         Root.ActualThemeChanged -= OnActualThemeChanged;
         Root.Loaded -= OnRootLoaded;
     }
+
+    public void EnsureMinimizeOnCloseAvailable()
+    {
+        if (subclassInstalled)
+        {
+            return;
+        }
+
+        subclassInstalled = SetWindowSubclass(windowHandle, windowSubclass, 1, 0);
+        if (!subclassInstalled)
+        {
+            Page.ViewModel.IsMinimizeOnCloseAvailable = false;
+            throw new InvalidOperationException(Strings.Get("MinimizeOnCloseUnavailable"));
+        }
+    }
+
+    private nint OnWindowMessage(nint hwnd, uint message, nuint wParam, nint lParam, nuint subclassId, nuint data)
+    {
+        // The general close message cannot distinguish the caption button from taskbar Close.
+        if (message == NonClientLeftButtonDown)
+        {
+            closeButtonPressed = wParam == CloseButtonHit;
+        }
+        else if (message == NonClientLeftButtonUp)
+        {
+            bool clickedClose = closeButtonPressed && wParam == CloseButtonHit;
+            closeButtonPressed = false;
+            if (clickedClose && !closing && Page.ViewModel.ShouldMinimizeOnClose)
+            {
+                try
+                {
+                    if (AppWindow.Presenter is not OverlappedPresenter presenter)
+                    {
+                        throw new InvalidOperationException(Strings.Get("MinimizeOnCloseUnavailable"));
+                    }
+                    presenter.Minimize();
+                    return 0;
+                }
+                catch (Exception exception)
+                {
+                    Page.ViewModel.ReportError(exception);
+                }
+            }
+        }
+        else if (message is LeftButtonDown or LeftButtonUp or CancelMode or CaptureChanged)
+        {
+            closeButtonPressed = false;
+        }
+
+        return DefSubclassProc(hwnd, message, wParam, lParam);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate nint WindowSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint subclassId, nuint data);
+
+    [DllImport("comctl32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowSubclass(nint hwnd, WindowSubclassProc callback, nuint subclassId, nuint data);
+
+    [DllImport("comctl32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RemoveWindowSubclass(nint hwnd, WindowSubclassProc callback, nuint subclassId);
+
+    [DllImport("comctl32.dll")]
+    private static extern nint DefSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam);
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint window);

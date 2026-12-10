@@ -15,6 +15,21 @@ public sealed class SettingsStore : ISettingsStore
     private const string ProcessPriorityKey = "ProcessPriority";
     private const string WatchedFoldersKey = "WatchedFolders";
     private const string WatchOutputNoticeDismissedKey = "WatchOutputNoticeDismissed";
+    private const string MinimizeOnCloseKey = "MinimizeOnClose";
+
+    public bool LoadMinimizeOnClose()
+    {
+        object? value = GetApplicationData().LocalSettings.Values[MinimizeOnCloseKey];
+        return value switch
+        {
+            null => false,
+            bool enabled => enabled,
+            _ => throw new InvalidDataException(Strings.Get("InvalidMinimizeOnClose"))
+        };
+    }
+
+    public void SaveMinimizeOnClose(bool enabled) =>
+        GetApplicationData().LocalSettings.Values[MinimizeOnCloseKey] = enabled;
 
     public bool LoadWatchOutputNoticeDismissed()
     {

@@ -6,6 +6,15 @@ namespace ImageOptimizer.Services;
 
 public sealed class FileSettingsStore(string path, Func<string, string> text) : ISettingsStore
 {
+    public bool LoadMinimizeOnClose() => Read().MinimizeOnClose ?? false;
+
+    public void SaveMinimizeOnClose(bool enabled)
+    {
+        FileSettings settings = Read();
+        settings.MinimizeOnClose = enabled;
+        Write(settings);
+    }
+
     public bool LoadWatchOutputNoticeDismissed() => Read().WatchOutputNoticeDismissed ?? false;
 
     public void SaveWatchOutputNoticeDismissed(bool dismissed)
@@ -307,6 +316,7 @@ public sealed class FileSettingsStore(string path, Func<string, string> text) : 
 
 internal sealed class FileSettings
 {
+    public bool? MinimizeOnClose { get; set; }
     public bool? WatchOutputNoticeDismissed { get; set; }
     public List<FileWatchedFolder>? WatchedFolders { get; set; }
     public string? AppTheme { get; set; }

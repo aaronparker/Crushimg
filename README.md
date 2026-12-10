@@ -78,7 +78,7 @@ Manually submitted duplicate paths are ignored while present in the list. **Clea
 
 Watch can accept a genuinely new image at a previously deleted path, but does not duplicate queued or active work. Folder traversal is not recursive.
 
-Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
+Closing cancels queued files and waits for active work to reach a safe cancellation/commit boundary. Optionally, enable **Keep watching when closing the window** in Settings: clicking the title-bar close button minimizes the app instead when at least one watched folder is enabled, including when a folder is temporarily unavailable. The app keeps watching and processing while minimized. To exit, right-click Crushimg on the taskbar and choose **Close window**, or press Alt+F4; invoking the close button through UI automation also exits. With no enabled watched folders, closing exits normally. Window position, size and maximized state are restored on the next launch; placement is adjusted if the display configuration changes.
 
 ### Appearance
 

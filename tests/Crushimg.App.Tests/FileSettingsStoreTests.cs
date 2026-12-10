@@ -36,8 +36,10 @@ public sealed class FileSettingsStoreTests
         Assert.AreEqual(AppTheme.System, store.LoadAppTheme());
         Assert.AreEqual(ProcessPriority.Normal, store.LoadProcessPriority());
         Assert.IsFalse(store.LoadWatchOutputNoticeDismissed());
+        Assert.IsFalse(store.LoadMinimizeOnClose());
 
         store.SaveWatchOutputNoticeDismissed(true);
+        store.SaveMinimizeOnClose(true);
         store.SaveAppTheme(AppTheme.Dark);
         store.SaveMetadataOptions(new MetadataOptions(true, false));
         store.SavePreset(OptimizationPreset.HighQuality);
@@ -53,6 +55,11 @@ public sealed class FileSettingsStoreTests
         Assert.AreEqual(AppTheme.Dark, reopened.LoadAppTheme());
         Assert.AreEqual(ProcessPriority.Low, reopened.LoadProcessPriority());
         Assert.IsTrue(reopened.LoadWatchOutputNoticeDismissed());
+        Assert.IsTrue(reopened.LoadMinimizeOnClose());
+
+        reopened.SaveMinimizeOnClose(false);
+        Assert.IsFalse(store.LoadMinimizeOnClose());
+        Assert.AreEqual(AppTheme.Dark, store.LoadAppTheme());
     }
 
     [TestMethod]

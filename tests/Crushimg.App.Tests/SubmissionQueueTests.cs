@@ -95,6 +95,37 @@ public sealed class SubmissionQueueTests
     }
 
     [TestMethod]
+    public async Task MinimizeOnCloseRequiresAnEnabledFolderAndKeepsSavedPreferenceOnFailure()
+    {
+        MemorySettings settings = new();
+        MainPageViewModel model = new(new ControlledOptimizer(), settings, Text);
+        Assert.IsFalse(model.ShouldMinimizeOnClose);
+        model.SaveMinimizeOnClose(true);
+        Assert.IsFalse(model.ShouldMinimizeOnClose);
+
+        WatchedFolder folder = new(Path.GetFullPath("unavailable"), false, Text);
+        model.WatchedFolders.Add(folder);
+        Assert.IsFalse(model.ShouldMinimizeOnClose);
+        folder.IsEnabled = true;
+        folder.Status = "Unavailable";
+        Assert.IsTrue(model.ShouldMinimizeOnClose);
+
+        settings.FailSave = true;
+        Assert.ThrowsExactly<IOException>(() => model.SaveMinimizeOnClose(false));
+        Assert.IsTrue(model.ShouldMinimizeOnClose);
+        settings.FailSave = false;
+        model.SaveMinimizeOnClose(false);
+        Assert.IsFalse(model.ShouldMinimizeOnClose);
+
+        model.SaveMinimizeOnClose(true);
+        MainPageViewModel reopened = new(new ControlledOptimizer(), settings, Text);
+        Assert.IsTrue(reopened.MinimizeOnClose);
+        await model.StopAsync();
+        Assert.IsFalse(model.ShouldMinimizeOnClose);
+        await reopened.StopAsync();
+    }
+
+    [TestMethod]
     public async Task QuickFolderAvailabilityTracksRestoredAddedAndRemovedFolders()
     {
         using FolderWatchService watches = new();
@@ -798,6 +829,17 @@ public sealed class SubmissionQueueTests
 
     private sealed class MemorySettings : ISettingsStore
     {
+        private bool minimizeOnClose;
+        public bool LoadMinimizeOnClose() => minimizeOnClose;
+        public void SaveMinimizeOnClose(bool enabled)
+        {
+            if (FailSave)
+            {
+                throw new IOException("Cannot save settings");
+            }
+            minimizeOnClose = enabled;
+        }
+
         private bool watchOutputNoticeDismissed;
         public bool LoadWatchOutputNoticeDismissed() => watchOutputNoticeDismissed;
         public void SaveWatchOutputNoticeDismissed(bool dismissed)
