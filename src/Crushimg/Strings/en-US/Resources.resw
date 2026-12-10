@@ -83,7 +83,7 @@
   <data name="AppThemeDark.Content" xml:space="preserve"><value>Dark</value></data>
   <data name="AppThemeSystem.Content" xml:space="preserve"><value>Use system setting</value></data>
   <data name="MinimizeOnCloseCard.Header" xml:space="preserve"><value>Keep watching when closing the window</value></data>
-  <data name="MinimizeOnCloseCard.Description" xml:space="preserve"><value>Clicking the window close button minimizes Crushimg when watched folderd are enabled. To exit, right-click Crushimg on the taskbar and choose Close window, or press Alt+F4. Accessibility tools may close the app instead.</value></data>
+  <data name="MinimizeOnCloseCard.Description" xml:space="preserve"><value>Minimizes to the taskbar when closed. Right-click Crushimg on the taskbar and Close window to exit, or press Alt+F4.</value></data>
   <data name="MinimizeOnCloseToggle.AutomationProperties.Name" xml:space="preserve"><value>Keep watching when closing the window</value></data>
   <data name="InvalidMinimizeOnClose" xml:space="preserve"><value>The saved minimize-on-close setting is invalid. Closing the window will exit.</value></data>
   <data name="MinimizeOnCloseUnavailable" xml:space="preserve"><value>Minimize on close is unavailable. Closing the window will exit.</value></data>
