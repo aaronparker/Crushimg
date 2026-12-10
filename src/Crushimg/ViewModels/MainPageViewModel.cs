@@ -111,6 +111,14 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             ReportError(exception);
         }
+        try
+        {
+            MinimizeOnClose = settings.LoadMinimizeOnClose();
+        }
+        catch (Exception exception)
+        {
+            ReportError(exception);
+        }
     }
 
     public ObservableCollection<Submission> Submissions { get; } = [];
@@ -133,6 +141,15 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool AutomaticallyRecycleOriginals { get; set; }
+
+    [ObservableProperty]
+    public partial bool MinimizeOnClose { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsMinimizeOnCloseAvailable { get; set; } = true;
+
+    public bool ShouldMinimizeOnClose =>
+        MinimizeOnClose && IsAccepting && WatchedFolders.Any(folder => folder.IsEnabled);
 
     [ObservableProperty]
     public partial OptimizationPreset Preset { get; set; }
@@ -186,6 +203,12 @@ public sealed partial class MainPageViewModel : ObservableObject
         settings.SaveMetadataOptions(new MetadataOptions(removePng, removeJpeg));
         RemovePngMetadata = removePng;
         RemoveJpegMetadata = removeJpeg;
+    }
+
+    public void SaveMinimizeOnClose(bool enabled)
+    {
+        settings.SaveMinimizeOnClose(enabled);
+        MinimizeOnClose = enabled;
     }
 
     public void SaveAppTheme(AppTheme theme)

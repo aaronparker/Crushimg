@@ -24,6 +24,11 @@ public sealed record WatchedFolderSettings(string Path, bool IsEnabled = true);
 
 public interface ISettingsStore
 {
+    bool LoadMinimizeOnClose() => false;
+
+    void SaveMinimizeOnClose(bool enabled) =>
+        throw new NotSupportedException("This settings store does not support minimize on close.");
+
     bool LoadWatchOutputNoticeDismissed() => false;
 
     void SaveWatchOutputNoticeDismissed(bool dismissed) =>

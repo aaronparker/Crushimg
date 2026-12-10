@@ -82,6 +82,11 @@
   <data name="AppThemeLight.Content" xml:space="preserve"><value>Light</value></data>
   <data name="AppThemeDark.Content" xml:space="preserve"><value>Dark</value></data>
   <data name="AppThemeSystem.Content" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="MinimizeOnCloseCard.Header" xml:space="preserve"><value>Keep watching when closing the window</value></data>
+  <data name="MinimizeOnCloseCard.Description" xml:space="preserve"><value>Minimizes to the taskbar when closed. Right-click Crushimg on the taskbar and Close window to exit, or press Alt+F4.</value></data>
+  <data name="MinimizeOnCloseToggle.AutomationProperties.Name" xml:space="preserve"><value>Keep watching when closing the window</value></data>
+  <data name="InvalidMinimizeOnClose" xml:space="preserve"><value>The saved minimize-on-close setting is invalid. Closing the window will exit.</value></data>
+  <data name="MinimizeOnCloseUnavailable" xml:space="preserve"><value>Minimize on close is unavailable. Closing the window will exit.</value></data>
   <data name="OptimizationSection.Header" xml:space="preserve"><value>Optimization</value></data>
   <data name="OptimizationSection.Description" xml:space="preserve"><value>Change the level of image compression</value></data>
   <data name="OptimizationSection.AutomationProperties.Name" xml:space="preserve"><value>Optimization</value></data>

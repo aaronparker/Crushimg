@@ -425,6 +425,17 @@
                                     </controls:SettingsCard>
                                 </controls:SettingsExpander.Items>
                             </controls:SettingsExpander>
+                            <controls:SettingsCard x:Uid="MinimizeOnCloseCard">
+                                <controls:SettingsCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xEF2C;"
+                                              FontFamily="{ThemeResource SymbolThemeFontFamily}" />
+                                </controls:SettingsCard.HeaderIcon>
+                                <ToggleSwitch x:Name="MinimizeOnCloseToggle" x:Uid="MinimizeOnCloseToggle"
+                                              IsOn="{x:Bind ViewModel.MinimizeOnClose, Mode=OneWay}"
+                                              IsEnabled="{x:Bind ViewModel.IsMinimizeOnCloseAvailable, Mode=OneWay}"
+                                              Toggled="OnMinimizeOnCloseToggled"
+                                              AutomationProperties.AutomationId="MinimizeOnCloseToggle" />
+                            </controls:SettingsCard>
                             <TextBlock x:Uid="PerformanceHeading" Margin="0,16,0,4"
                                        Style="{ThemeResource BodyStrongTextBlockStyle}"
                                        AutomationProperties.HeadingLevel="Level2" />

@@ -691,6 +691,30 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private void OnMinimizeOnCloseToggled(object sender, RoutedEventArgs args)
+    {
+        if (!IsLoaded || updatingToggle)
+        {
+            return;
+        }
+
+        try
+        {
+            if (MinimizeOnCloseToggle.IsOn)
+            {
+                App.MainWindow.EnsureMinimizeOnCloseAvailable();
+            }
+            ViewModel.SaveMinimizeOnClose(MinimizeOnCloseToggle.IsOn);
+        }
+        catch (Exception exception)
+        {
+            ViewModel.ReportError(exception);
+            updatingToggle = true;
+            MinimizeOnCloseToggle.IsOn = ViewModel.MinimizeOnClose;
+            updatingToggle = false;
+        }
+    }
+
     private void OnAutoRecycleToggled(object sender, RoutedEventArgs args)
     {
         if (!IsLoaded || updatingToggle)
