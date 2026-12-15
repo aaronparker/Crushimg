@@ -85,10 +85,16 @@
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1" CornerRadius="{ThemeResource OverlayCornerRadius}" />
-                        <TextBlock x:Uid="DropHelp" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
-                                   MaxWidth="640" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Submissions.Count), Mode=OneWay}"
-                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                        <StackPanel Margin="24" Spacing="16"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Submissions.Count), Mode=OneWay}">
+                            <Image Source="ms-appx:///Assets/add.png" Width="64" Height="64"
+                                   HorizontalAlignment="Center"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="DropHelp" TextWrapping="Wrap" TextAlignment="Center"
+                                       MaxWidth="640"
+                                       Style="{ThemeResource BodyTextBlockStyle}" />
+                        </StackPanel>
                         <!-- WinUI insets row backgrounds by 4 horizontally and 2 vertically; compensate for an even 8-DIP gap. -->
                         <ListView x:Name="FileResults" ItemsSource="{x:Bind ViewModel.Submissions, Mode=OneTime}" SelectionMode="Single"
                                   Padding="4,6,4,6"
