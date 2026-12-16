@@ -40,6 +40,7 @@
     </Content>
     <Content Include="..\..\img\fileicons\*.png" Link="Assets\fileicons\%(Filename)%(Extension)" />
     <Content Include="..\..\img\add.png" Link="Assets\add.png" />
+    <Content Include="..\..\img\add-folder.png" Link="Assets\add-folder.png" />
     <Content Include="Assets\png.png" />
     <Content Include="Assets\jpeg.png" />
     <Content Include="Assets\image.png" />
@@ -60,6 +61,9 @@
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
     <Content Update="..\..\img\add.png"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="..\..\img\add-folder.png"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
     <Content Update="Assets\png.png;Assets\jpeg.png;Assets\image.png;Assets\Square44x44Logo.scale-200.png;Assets\AppList.targetsize-*.png"
