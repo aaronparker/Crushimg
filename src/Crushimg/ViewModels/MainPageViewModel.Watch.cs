@@ -169,7 +169,7 @@ public sealed partial class MainPageViewModel
             return;
         }
         Submission submission = new(arrival.Path, MetadataPolicyForPath(arrival.Path), text,
-            new(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals), Preset)
+            new(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals, RemoveAuxiliaryImages), Preset)
         {
             WatchArrival = arrival,
             WatchFolderPath = arrival.FolderPath

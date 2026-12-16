@@ -71,6 +71,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             SaveAsNewFile = output.SaveAsNewFile;
             FilenameTemplate = output.FilenameTemplate;
             AutomaticallyRecycleOriginals = output.AutomaticallyRecycleOriginals;
+            RemoveAuxiliaryImages = output.RemoveAuxiliaryImages;
             outputSettingsValid = true;
         }
         catch (Exception exception)
@@ -141,6 +142,9 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool AutomaticallyRecycleOriginals { get; set; }
+
+    [ObservableProperty]
+    public partial bool RemoveAuxiliaryImages { get; set; }
 
     [ObservableProperty]
     public partial bool MinimizeOnClose { get; private set; }
@@ -352,15 +356,26 @@ public sealed partial class MainPageViewModel : ObservableObject
             throw new InvalidOperationException(text("LossyConfirmationRequired"));
         }
 
-        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template, AutomaticallyRecycleOriginals));
+        settings.SaveOutputOptions(new OutputOptions(saveAsNewFile, template, AutomaticallyRecycleOriginals, RemoveAuxiliaryImages));
         SaveAsNewFile = saveAsNewFile;
         FilenameTemplate = template;
     }
 
     public void SaveAutomaticallyRecycleOriginals(bool enabled)
     {
-        settings.SaveOutputOptions(new OutputOptions(SaveAsNewFile, FilenameTemplate, enabled));
+        settings.SaveOutputOptions(new OutputOptions(SaveAsNewFile, FilenameTemplate, enabled, RemoveAuxiliaryImages));
         AutomaticallyRecycleOriginals = enabled;
+    }
+
+    public void SaveRemoveAuxiliaryImages(bool enabled, bool confirmed = false)
+    {
+        if (enabled && !RemoveAuxiliaryImages && !confirmed)
+        {
+            throw new InvalidOperationException(text("AuxiliaryConfirmationRequired"));
+        }
+
+        settings.SaveOutputOptions(new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals, enabled));
+        RemoveAuxiliaryImages = enabled;
     }
 
     // Called on the UI thread; each submission captures its own policy before work starts.
@@ -383,7 +398,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                 }
 
                 Submission submission = new(path, MetadataPolicyForPath(path), text,
-                    new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals), Preset);
+                    new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals, RemoveAuxiliaryImages), Preset);
                 Submissions.Add(submission);
                 pending.Enqueue(submission);
             }
@@ -410,7 +425,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         {
             submission.PrepareForRetry(
                 MetadataPolicyForPath(submission.Path),
-                new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals),
+                new OutputOptions(SaveAsNewFile, FilenameTemplate, AutomaticallyRecycleOriginals, RemoveAuxiliaryImages),
                 Preset,
                 text);
             pending.Enqueue(submission);
@@ -630,8 +645,14 @@ public sealed partial class MainPageViewModel : ObservableObject
                     runOptimizations++;
                     OnPropertyChanged(nameof(RunStatistics));
                 }
+                if (submission.OutputOptions.SaveAsNewFile && submission.OutputOptions.AutomaticallyRecycleOriginals &&
+                    result.AuxiliaryImageRemoved)
+                {
+                    submission.Detail += " " + text("AuxiliaryOriginalRetained");
+                }
                 if (IsAccepting && submission.OutputOptions.SaveAsNewFile &&
-                    submission.OutputOptions.AutomaticallyRecycleOriginals && result.Status == OptimizationStatus.Optimized)
+                    submission.OutputOptions.AutomaticallyRecycleOriginals && result.Status == OptimizationStatus.Optimized &&
+                    !result.AuxiliaryImageRemoved)
                 {
                     if (submission.OutputPath is null || submission.RecycleEvidence is null)
                     {

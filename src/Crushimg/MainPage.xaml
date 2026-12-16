@@ -85,10 +85,16 @@
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1" CornerRadius="{ThemeResource OverlayCornerRadius}" />
-                        <TextBlock x:Uid="DropHelp" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
-                                   MaxWidth="640" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Submissions.Count), Mode=OneWay}"
-                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                        <StackPanel Margin="24" Spacing="16"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.Submissions.Count), Mode=OneWay}">
+                            <Image Source="ms-appx:///Assets/add.png" Width="128" Height="128"
+                                   HorizontalAlignment="Center"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="DropHelp" TextWrapping="Wrap" TextAlignment="Center"
+                                       MaxWidth="640"
+                                       Style="{ThemeResource BodyTextBlockStyle}" />
+                        </StackPanel>
                         <!-- WinUI insets row backgrounds by 4 horizontally and 2 vertically; compensate for an even 8-DIP gap. -->
                         <ListView x:Name="FileResults" ItemsSource="{x:Bind ViewModel.Submissions, Mode=OneTime}" SelectionMode="Single"
                                   Padding="4,6,4,6"
@@ -218,10 +224,16 @@
                         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1" CornerRadius="{ThemeResource OverlayCornerRadius}" />
-                        <TextBlock x:Uid="WatchEmptyHelp" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
-                                   MaxWidth="640" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.WatchedFolders.Count), Mode=OneWay}"
-                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                        <StackPanel Margin="24" Spacing="16"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Visibility="{x:Bind local:MainPage.EmptyVisibility(ViewModel.WatchedFolders.Count), Mode=OneWay}">
+                            <Image Source="ms-appx:///Assets/add-folder.png" Width="128" Height="128"
+                                   HorizontalAlignment="Center"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Uid="WatchEmptyHelp" TextWrapping="Wrap" TextAlignment="Center"
+                                       MaxWidth="640"
+                                       Style="{ThemeResource BodyTextBlockStyle}" />
+                        </StackPanel>
                         <ListView x:Name="WatchFolders" x:Uid="WatchFolders"
                                   Padding="4,6,4,6"
                                   ItemsSource="{x:Bind ViewModel.WatchedFolders, Mode=OneTime}"
@@ -384,6 +396,12 @@
                                                       Toggled="OnMetadataToggled"
                                                       AutomationProperties.AutomationId="JpegMetadataToggle" />
                                     </controls:SettingsCard>
+                                    <controls:SettingsCard x:Uid="AuxiliaryRemovalCard" Padding="58,16,44,16">
+                                        <ToggleSwitch x:Name="AuxiliaryRemovalToggle" x:Uid="AuxiliaryRemovalToggle"
+                                                      IsOn="{x:Bind ViewModel.RemoveAuxiliaryImages, Mode=OneWay}"
+                                                      Toggled="OnAuxiliaryRemovalToggled"
+                                                      AutomationProperties.AutomationId="AuxiliaryRemovalToggle" />
+                                    </controls:SettingsCard>
                                 </controls:SettingsExpander.Items>
                             </controls:SettingsExpander>
                             <controls:SettingsExpander x:Uid="OutputSection"
@@ -427,7 +445,7 @@
                             </controls:SettingsExpander>
                             <controls:SettingsCard x:Uid="MinimizeOnCloseCard">
                                 <controls:SettingsCard.HeaderIcon>
-                                    <FontIcon Glyph="&#xEF2C;"
+                                    <FontIcon Glyph="&#xE711;"
                                               FontFamily="{ThemeResource SymbolThemeFontFamily}" />
                                 </controls:SettingsCard.HeaderIcon>
                                 <ToggleSwitch x:Name="MinimizeOnCloseToggle" x:Uid="MinimizeOnCloseToggle"

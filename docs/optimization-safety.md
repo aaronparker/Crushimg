@@ -16,6 +16,10 @@ Magick.NET's `JpegOptimizer` has two entry points with different guarantees:
 
 Requirement: a mode promising no pixel change must use the lossless path only. The result must still be checked independently, not trusted from the method name.
 
+For lossless JPEGs, both baseline and progressive encodings are attempted. Original application and comment segments from the JPEG header are restored before verification, because the encoder can change or combine them. Each smaller candidate must pass independent metadata, structure, display and pixel checks; unsupported segment placement or any verification failure leaves that candidate unused. Retained MPF secondary images remain byte-for-byte unchanged.
+
+Byte-for-byte metadata checks cannot establish whether an unknown application segment contains references to absolute file offsets or other external data. Such proprietary metadata may need additional format-specific validation.
+
 Sources: [JpegOptimizer.cs](https://raw.githubusercontent.com/dlemstra/Magick.NET/main/src/Magick.NET/ImageOptimizers/JpegOptimizer.cs), [ImageOptimizer.cs](https://raw.githubusercontent.com/dlemstra/Magick.NET/main/src/Magick.NET/ImageOptimizers/ImageOptimizer.cs), [PngOptimizer.cs](https://raw.githubusercontent.com/dlemstra/Magick.NET/main/src/Magick.NET/ImageOptimizers/PngOptimizer.cs).
 
 ## WebP
@@ -43,14 +47,16 @@ APNG and animated WebP are processed as containers: each bounded frame image is 
 
 Unknown or malformed container chunks, invalid controls, and inputs over the aggregate decoded-pixel budget are left unchanged with an explanatory result. Synchronous codec calls are not interruptible; cancellation is checked between frame processing and verification stages.
 
-MPF JPEG optimization applies only to the primary JPEG. It rebuilds and verifies MPF offsets, lengths, image order, attributes, and dependencies. Secondary images and intervening opaque bytes are copied unchanged and checked byte-for-byte; their purpose is not inferred.
+MPF JPEG optimization applies only to the primary JPEG. By default it rebuilds and verifies MPF offsets, lengths, image order, attributes, and dependencies; secondary images and intervening opaque bytes are copied unchanged and checked byte-for-byte.
+
+The separately confirmed, default-off gain-map removal option applies only with JPEG metadata stripping. Switching to replacement does not repeat the gain-map confirmation; lossy replacement still requires its own confirmation. It recognizes a narrow two-image ISO 21496 gain-map layout with matching primary and secondary markers, supported metadata and a valid MPF index. It does not infer a role from a secondary index alone. After stripping metadata and removing the MPF index and secondary, the primary JPEG must pass independent verification. Other layouts or metadata policies retain secondary images and report that removal was skipped. This output is not a lossless preservation of the multi-image file even when primary pixels are unchanged. Originals of new-file outputs with an auxiliary image removed are excluded from automatic recycling, but remain eligible for explicitly confirmed manual recycling.
 
 ## Metadata
 
 - Default: preserve all metadata, including ICC profile, EXIF, XMP and orientation.
 - PNG and JPEG removal are configured independently; the previous shared setting migrates to both. WebP removal strips EXIF and XMP but retains ICC profiles and required container data.
-- Removal strips PNG ancillary chunks other than transparency, and JPEG comments and application segments except JFIF and Adobe decoding markers. This includes ICC profiles, EXIF (including GPS and orientation), XMP, text and PNG DPI. Stripping may change colors, orientation and other display properties.
-- In animated PNG and WebP, removal never removes animation controls or image relationships. MPF secondary JPEGs, including their metadata, are intentionally untouched. The UI and documentation must not imply that stripping removes personal metadata from the entire multi-image file.
+- Removal strips PNG ancillary chunks other than transparency, and JPEG comments and application segments except JFIF and Adobe decoding markers. This includes ICC profiles, EXIF (including GPS and orientation), XMP, JPEG gain-map metadata, text and PNG DPI. Stripping may change HDR rendering, colors, orientation and other display properties.
+- In animated PNG and WebP, metadata removal never removes animation controls or image relationships. Retained MPF secondary JPEGs, including their metadata, are intentionally untouched. The UI and documentation must not imply that stripping removes personal metadata from the entire multi-image file.
 - Inputs without eligible records are left unchanged with an Unverifiable explanation; removal never silently behaves as preservation.
 - Verification requires all supported removable records to be absent and retained records to match. For stripped images, decoded samples are compared against the stripped original, not its original display metadata. Lossy encoding may fall back to a smaller, metadata-only candidate.
 
@@ -65,7 +71,7 @@ A candidate replaces the original only when all of these hold:
 1. It decodes without error and has the same dimensions, color space, orientation and transparency semantics as the original after applying the metadata policy. Lossless output also preserves channel layout and bit depth.
 2. Lossless pixel samples match that same reference exactly, including hidden RGB. Lossy output preserves alpha samples but may alter RGB and is not certified against a visual quality threshold.
 3. Metadata policy above is satisfied.
-4. The file is static, or all multi-image relationships and animation controls are shown equal.
+4. The file is static, all multi-image relationships and animation controls are shown equal, or a separately requested and verified gain-map removal is performed.
 5. The candidate is strictly smaller.
 6. When replacing the original, it is unchanged since it was read, checked inside the transaction (next section). When saving a new file, the original is held against writes and renames while the snapshot is processed and the candidate published.
 

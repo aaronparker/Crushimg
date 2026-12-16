@@ -73,3 +73,6 @@ _Avoid_: Animation, first-frame image
 **Auxiliary image**:
 An image accompanying a primary image in a **Multi-image file**, potentially supplying information needed to interpret or display the primary image.
 _Avoid_: Thumbnail, animation frame
+
+**Auxiliary-image removal**:
+The opt-in removal of an identified **Auxiliary image** from a **Multi-image file**. This changes the file's image relationships even when the primary image's pixels are preserved.

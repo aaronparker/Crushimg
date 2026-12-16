@@ -43,14 +43,14 @@ public sealed class FileSettingsStoreTests
         store.SaveAppTheme(AppTheme.Dark);
         store.SaveMetadataOptions(new MetadataOptions(true, false));
         store.SavePreset(OptimizationPreset.HighQuality);
-        store.SaveOutputOptions(new OutputOptions(true, "{name}-new", true));
+        store.SaveOutputOptions(new OutputOptions(true, "{name}-new", true, true));
         store.SaveWindowPlacement(new WindowPlacement(-100, 25, 800, 600, true));
         store.SaveProcessPriority(ProcessPriority.Low);
 
         FileSettingsStore reopened = new(path, key => key);
         Assert.AreEqual(new MetadataOptions(true, false), reopened.LoadMetadataOptions());
         Assert.AreEqual(OptimizationPreset.HighQuality, reopened.LoadPreset());
-        Assert.AreEqual(new OutputOptions(true, "{name}-new", true), reopened.LoadOutputOptions());
+        Assert.AreEqual(new OutputOptions(true, "{name}-new", true, true), reopened.LoadOutputOptions());
         Assert.AreEqual(new WindowPlacement(-100, 25, 800, 600, true), reopened.LoadWindowPlacement());
         Assert.AreEqual(AppTheme.Dark, reopened.LoadAppTheme());
         Assert.AreEqual(ProcessPriority.Low, reopened.LoadProcessPriority());
